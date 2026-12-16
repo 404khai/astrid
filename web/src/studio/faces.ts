@@ -51,7 +51,7 @@ function stroke(pts: [number, number][], k: number, radius = 0) {
     const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy);
     return [p[0] - (dy / l) * k * sgn, p[1] + (dx / l) * k * sgn] as [number, number];
   });
-  return poly([...side(1), ...side(-1).reverse()]);
+  return poly([...side(1), ...side(-1).reverse()], radius);
 }
 /** A plus as one outline (so evenodd fill leaves no hole where the bars cross), optionally turned. */
 function cross(cx: number, cy: number, a: number, k: number, turn = 0, radius = 0) {

@@ -56,33 +56,41 @@ test("logo looks up, left, right, forward, then blinks; reduced motion is respec
   page,
 }) => {
   await page.goto("/");
-  const transforms = await page.locator(".brand .logo-gaze").evaluate((el) => {
-    const animation = el.getAnimations()[0];
+  // the mark's idle glance: eyes up, then left, then right, then home over its 9s cycle
+  const transforms = await page.locator(".brand .astrid-eyes").evaluate((el) => {
+    const animation = el
+      .getAnimations()
+      .find((a) => a.animationName === "mark-glance")!;
     animation.pause();
     return [0, 1800, 3150, 4500, 6000].map((time) => {
       animation.currentTime = time;
-      const matrix = new DOMMatrix(getComputedStyle(el).transform);
-      return { x: matrix.e, y: matrix.f, scaleY: matrix.d };
+      const [x = 0, y = 0] = getComputedStyle(el)
+        .translate.split(" ")
+        .map((part) => parseFloat(part) || 0);
+      return { x, y };
     });
   });
   expect(transforms[1].y).toBeLessThan(0);
   expect(transforms[2].x).toBeLessThan(0);
   expect(transforms[3].x).toBeGreaterThan(0);
-  expect(transforms[4]).toEqual({ x: 0, y: 0, scaleY: 1 });
-  const blinks = await page.locator(".brand .logo-eyes").evaluate((el) => {
-    const animation = el.getAnimations()[0];
+  expect(transforms[4]).toEqual({ x: 0, y: 0 });
+  // and the blink still dips the eyes
+  const blinks = await page.locator(".brand .astrid-eyes").evaluate((el) => {
+    const animation = el
+      .getAnimations()
+      .find((a) => a.animationName === "mark-blink")!;
     animation.pause();
-    return [6930, 7200, 7650, 7920].map((time) => {
+    // 5.5s cycle: open until 94%, shut at 96%
+    return [5170, 5280, 5460].map((time) => {
       animation.currentTime = time;
       return new DOMMatrix(getComputedStyle(el).transform).d;
     });
   });
-  expect(blinks[0]).toBeLessThan(0.1);
-  expect(blinks[1]).toBe(1);
-  expect(blinks[2]).toBeLessThan(0.1);
-  expect(blinks[3]).toBe(1);
+  expect(blinks[0]).toBe(1);
+  expect(blinks[1]).toBeLessThan(0.15);
+  expect(blinks[2]).toBeGreaterThan(0.9);
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await expect(page.locator(".brand .logo-eyes")).toHaveCSS(
+  await expect(page.locator(".brand .astrid-eyes")).toHaveCSS(
     "animation-name",
     "none",
   );
@@ -93,19 +101,21 @@ test("sticky navbar and cursor tracking stay functional after scrolling", async 
 }) => {
   await page.goto("/");
   await expect(page.getByRole("link", { name: "Astrid home" })).toBeVisible();
+  // the mark is mounted once its idle glance is on; only then does its pointer listener exist
+  await expect(page.locator(".brand .astrid-eyes")).toHaveClass(/glance/);
   await page.mouse.move(10, 10, { steps: 3 });
   await expect
     .poll(async () =>
       page
-        .locator(".brand .logo-gaze")
+        .locator(".brand .astrid-gaze")
         .evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).e),
     )
     .toBeLessThan(0);
-  await page.mouse.move(1200, 800);
+  await page.mouse.move(1200, 600);
   await expect
     .poll(async () =>
       page
-        .locator(".brand .logo-gaze")
+        .locator(".brand .astrid-gaze")
         .evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).e),
     )
     .toBeGreaterThan(0);
@@ -115,7 +125,11 @@ test("sticky navbar and cursor tracking stay functional after scrolling", async 
     .toBe(0);
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.mouse.move(10, 10);
-  await expect(page.locator(".brand .logo-gaze")).not.toHaveClass(/tracking/);
+  // reduced motion stops the glance and the blink rather than driving the eyes anywhere
+  await expect(page.locator(".brand .astrid-eyes")).toHaveCSS(
+    "animation-name",
+    "none",
+  );
 });
 
 test("mobile Menu dismisses with Escape and closes after navigation", async ({

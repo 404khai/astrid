@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type Ref } from "react";
 import { CURVED_RADIUS, geometry, type Corners, type Form } from "./forms";
 import { ANIMATED, FACES, eyePath, faceAt, type Face, type Mood } from "./faces";
 
@@ -55,6 +55,12 @@ interface Props {
   layer?: "all" | "body" | "eyes";
   /** Play the mood's motion (orbiting, calculating, searching, scanning, thinking). */
   animate?: boolean;
+  /** The drawing itself, for callers that need its box (the site logo measures it to track the pointer). */
+  svgRef?: Ref<SVGSVGElement>;
+  /** Extra classes on the eyes group, for motion the caller owns (the site logo's idle glance). */
+  eyesClass?: string;
+  /** Extra classes on the drawing, next to `astrid`, for a caller's own sizing and hooks. */
+  className?: string;
 }
 
 /** A darker shade of the eye colour for unlit parts; very dark eyes get a lighter one so it still shows. */
@@ -137,7 +143,7 @@ function Fill({ id, stops, x1, y1, x2, y2 }: { id: string; stops: string[]; x1: 
 }
 
 /** The Astrid mark: two arches, the joined full shape, or dual (the full shape with its eye window in its own colour) and eyes re-cut for a mood. */
-export function Astrid({ top, bottom, eyes, shape, form = "classic", corners = "curved", eyeCorners = "sharp", fluffy = false, middle = ["#121212"], mood = "idle", face, size = 48, title, blink, look, background, animate, fur = false, layer = "all" }: Props) {
+export function Astrid({ top, bottom, eyes, shape, form = "classic", corners = "curved", eyeCorners = "sharp", fluffy = false, middle = ["#121212"], mood = "idle", face, size = 48, title, blink, look, background, animate, fur = false, layer = "all", svgRef, eyesClass, className }: Props) {
   // fur works on the smooth outline; the scalloped one is only for small fluffy previews
   const g = geometry(form, corners, fluffy && !fur, eyeCorners);
   const eyeRadius = useEyeRadius(eyeCorners === "curved" ? CURVED_RADIUS : 0, typeof size === "number" ? size : 0);
@@ -146,7 +152,7 @@ export function Astrid({ top, bottom, eyes, shape, form = "classic", corners = "
   const t = useClock(moving);
   const f = face ?? (moving ? faceAt(mood, t) : FACES[mood]);
   return (
-    <svg className={`astrid${blink ? " blinks" : ""}${fur ? " furred" : ""}`} width={size} height={size} viewBox={background ? "0 0 512 512" : fur ? FUR_VIEW : "40 80 432 352"}
+    <svg ref={svgRef} className={`astrid${blink ? " blinks" : ""}${fur ? " furred" : ""}${className ? ` ${className}` : ""}`} width={size} height={size} viewBox={background ? "0 0 512 512" : fur ? FUR_VIEW : "40 80 432 352"}
       role={title ? "img" : undefined} aria-label={title} aria-hidden={title ? undefined : true} xmlns="http://www.w3.org/2000/svg">
       <defs>
         <Fill id={`${uid}t`} stops={top} x1={131.776} y1={110.848} x2={415.488} y2={229.312} />
@@ -165,8 +171,8 @@ export function Astrid({ top, bottom, eyes, shape, form = "classic", corners = "
       </g>}
       {/* the dual window is cut into the fur: fuzzy edge, shadowed lip */}
       {shape === "dual" && layer !== "eyes" && <path d={g.window} fill={`url(#${uid}m)`} filter={fur ? `url(#${uid}pit)` : undefined} />}
-      {layer !== "body" && <g transform={look ? `translate(${look.x.toFixed(1)} ${look.y.toFixed(1)})` : undefined}>
-        <g className="astrid-eyes" fillRule="evenodd" filter={fur ? `url(#${uid}gloss)` : undefined}>
+      {layer !== "body" && <g className="astrid-gaze" transform={look ? `translate(${look.x.toFixed(1)} ${look.y.toFixed(1)})` : undefined}>
+        <g className={`astrid-eyes${eyesClass ? ` ${eyesClass}` : ""}`} fillRule="evenodd" filter={fur ? `url(#${uid}gloss)` : undefined}>
           {(["L", "R"] as const).map((side) => f[side].ghost?.map((gh, i) => <path key={`${side}${i}`} d={eyePath(side, gh, eyeRadius)} fill={shade(eyes)} />))}
           <path d={eyePath("L", f.L, eyeRadius)} fill={eyes} />
           <path d={eyePath("R", f.R, eyeRadius)} fill={eyes} />

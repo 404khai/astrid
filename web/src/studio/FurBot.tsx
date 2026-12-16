@@ -132,7 +132,8 @@ export function FurBot({ form, corners, eyeCorners, shape, color, eyes, mood, ti
     bot.current = mountAvatar(host.current!, { ...options, definition, material, followPointer: true, depth: 8 } as AvatarOptions);
     return () => { bot.current?.destroy(); bot.current = null; };
   }, []);
-  useEffect(() => { bot.current?.update(options); }, [form, corners, shape, color, eyes, mood, title]);
+  // eyeCorners rebuilds the definition (the dual window), so it has to reach the mounted avatar too
+  useEffect(() => { bot.current?.update(options); }, [form, corners, shape, eyeCorners, color, eyes, mood, title]);
 
   return <div ref={host} className="furbot" />;
 }
