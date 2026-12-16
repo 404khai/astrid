@@ -432,6 +432,11 @@ function App() {
     if (!ctx) return;
     el.style.setProperty("--line-w", `${Math.ceil(ctx.measureText(value).width)}px`);
   }, []);
+  // Text can arrive without a keystroke — a dictated transcript, a restored
+  // draft when the field reopens — and the pill must fit it either way.
+  useEffect(() => {
+    if (open) measure(text);
+  }, [measure, open, text]);
   // A web font can land after the first measure; take the width again once it
   // has, so a line already typed is never measured in the fallback face.
   useEffect(() => {

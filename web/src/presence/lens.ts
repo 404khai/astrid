@@ -69,9 +69,9 @@ export function generateLensMap(spec: LensSpec): string | null {
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       const { dist, nx, ny } = edge(x + 0.5, y + 0.5, w, h, r);
-      // 0 in the flat middle, 1 at the rim: the bend lives at the edge, which
+      // 1 at the rim, 0 `depth` px inside it: the bend lives at the edge, which
       // is what makes a capsule read as a lens rather than a puddle.
-      const t = dist >= 0 ? 0 : Math.min(1, -dist / spec.depth);
+      const t = dist >= 0 ? 0 : 1 - Math.min(1, -dist / spec.depth);
       const push = Math.pow(t, spec.curvature);
       const i = (y * w + x) * 4;
       data[i] = 128 + Math.round(nx * push * 127);
