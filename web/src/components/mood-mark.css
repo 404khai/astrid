@@ -1,0 +1,11 @@
+/* A mood mark: the mark as Astrid is, in a box the size of the state orb it replaces. */
+.mood-mark {
+  display: inline-flex;
+  flex: none;
+  line-height: 0;
+  vertical-align: middle;
+}
+
+.mood-mark .astrid {
+  display: block;
+}

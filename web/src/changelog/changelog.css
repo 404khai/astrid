@@ -141,17 +141,15 @@
 .cl-items {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1px;
+  gap: 10px;
   max-width: 980px;
-  background: var(--line);
-  border: 1px solid var(--line);
 }
 .cl-item {
   display: flex;
   flex-direction: column;
   gap: 8px;
   padding: 22px 24px;
-  background: #101010;
+  border-radius: 16px;
 }
 .cl-item h3 {
   font-size: 17px;
@@ -180,12 +178,6 @@
   right: 0;
   display: flex;
   align-items: center;
-  gap: 10px;
-  animation: follow-bob 2.4s ease-in-out infinite;
-}
-.cl-mood .astrid-logo {
-  width: 52px;
-  height: 42px;
 }
 @media (max-width: 950px) {
   .changelog {

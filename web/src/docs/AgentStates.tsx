@@ -1,21 +1,20 @@
 import { useEffect, useRef, useState } from "react";
-import { ThinkingOrb } from "thinking-orbs";
-import type { OrbState } from "thinking-orbs";
 import { VoiceRing, useMicrophone } from "voice-ring";
 import { Liquid } from "liquid-gooey";
-import { AstridLogo, type EyeExpression } from "../components/AstridLogo";
+import type { Mood } from "../studio/faces";
+import { AstridMood } from "../components/AstridMood";
 
-/** Each orb state as Astrid uses it, named for what the person sees. */
-const states: { orb: OrbState; name: string; use: string; eyes: EyeExpression }[] = [
-  { orb: "working", eyes: "working", name: "Working", use: "busy on an ask" },
-  { orb: "searching", eyes: "searching", name: "Searching", use: "looking at a frame" },
-  { orb: "solving", eyes: "solving", name: "Solving", use: "working out the fix" },
-  { orb: "listening", eyes: "listening", name: "Listening", use: "hearing you talk" },
-  { orb: "connecting", eyes: "connecting", name: "Connecting", use: "reaching a device" },
-  { orb: "weaving", eyes: "weaving", name: "Weaving", use: "joining sources" },
-  { orb: "composing", eyes: "composing", name: "Composing", use: "writing the answer" },
-  { orb: "shaping", eyes: "sketching", name: "Sketching", use: "drawing on screen" },
-  { orb: "breathing", eyes: "idle", name: "Idle", use: "waiting for you" },
+/** Each agent state as the mark wears it, named for what the person sees. */
+const states: { mood: Mood; name: string; use: string }[] = [
+  { mood: "orbiting", name: "Working", use: "busy on an ask" },
+  { mood: "searching", name: "Searching", use: "looking at a frame" },
+  { mood: "calculating", name: "Solving", use: "working out the fix" },
+  { mood: "voice", name: "Listening", use: "hearing you talk" },
+  { mood: "syncing", name: "Connecting", use: "reaching a device" },
+  { mood: "posting", name: "Weaving", use: "joining sources" },
+  { mood: "thinking", name: "Composing", use: "writing the answer" },
+  { mood: "scanning", name: "Sketching", use: "drawing on screen" },
+  { mood: "idle", name: "Idle", use: "waiting for you" },
 ];
 
 function useReducedMotion() {
@@ -31,18 +30,14 @@ function useReducedMotion() {
   return reduced;
 }
 
-/** The mark with its state orb beside it, the way a cursor trails the mark. */
-export function OrbGrid() {
-  const reduced = useReducedMotion();
+/** The mark, wearing the face for what it is doing. */
+export function StateGrid() {
   return (
     <div className="cc-grid as-grid">
-      {states.map(({ orb, name, use, eyes }, index) => (
-        <article key={orb} className="cc-card">
+      {states.map(({ mood, name, use }, index) => (
+        <article key={mood} className="cc-card">
           <div className="cc-stage as-stage">
-            <div className="as-pair">
-              <AstridLogo expression={eyes} />
-              <ThinkingOrb state={orb} size={64} theme="dark" paused={reduced} />
-            </div>
+            <AstridMood mood={mood} size={80} />
           </div>
           <footer>
             <span>{String(index + 1).padStart(2, "0")}</span>
@@ -75,7 +70,7 @@ export function ListeningCard() {
           level={live || reduced ? undefined : synthetic}
         />
         <span className="as-listen-mark">
-          <AstridLogo expression="listening" />
+          <AstridMood mood="voice" size={46} />
         </span>
       </div>
       <div className="as-listen-copy">
@@ -104,10 +99,10 @@ const answer = [
   { kind: "meta", text: "SAW 1 FRAME · POINTED AT B2 · NOTHING STORED" },
 ] as const;
 
-const phases: { orb: OrbState; eyes: EyeExpression; label: string }[] = [
-  { orb: "searching", eyes: "searching", label: "Looking" },
-  { orb: "solving", eyes: "solving", label: "Solving" },
-  { orb: "composing", eyes: "composing", label: "Writing" },
+const phases: { mood: Mood; label: string }[] = [
+  { mood: "searching", label: "Looking" },
+  { mood: "calculating", label: "Solving" },
+  { mood: "thinking", label: "Writing" },
 ];
 
 /** A liquid output surface: the status pill and the answer box share one goo. */
@@ -140,11 +135,10 @@ export function OutputBox() {
   let step = 0;
   return (
     <div className="as-output" ref={root}>
-      <Liquid blur={8} contrast={20} fill="#181818" shadow="inset 0 0 0 1px #292929">
+      <Liquid blur={8} contrast={20} fill="rgba(17, 18, 23, 0.66)" shadow="inset 0 0 0 1px rgba(255, 255, 255, 0.09), inset 0 1px 0 rgba(255, 255, 255, 0.15), 0 10px 26px rgba(0, 0, 0, 0.35)">
         <Liquid.Item x={phase * 16} transition="bouncy">
           <div className="as-pill">
-            <AstridLogo expression={current.eyes} />
-            <ThinkingOrb state={current.orb} size={20} theme="dark" paused={reduced} />
+            <AstridMood mood={current.mood} size={20} />
             <span>{current.label}</span>
           </div>
         </Liquid.Item>

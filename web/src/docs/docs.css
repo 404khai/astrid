@@ -459,6 +459,16 @@
 .docs-main .cc-grid {
   margin: 0;
   max-width: none;
+  background: transparent;
+  border-color: #ffffff14;
+}
+/* Showcase cards are glass panes, not a table of black tiles. */
+.docs-main .cc-card {
+  border-radius: 14px;
+  overflow: hidden;
+}
+.docs-main .cc-stage {
+  box-shadow: var(--glass-well-edge);
 }
 @media (max-width: 1100px) {
   .docs {
@@ -509,8 +519,8 @@
 }
 .docs-main {
   --cc-card: #181818;
-  --cc-stage: #0f0f0f;
+  --cc-stage: var(--glass-well);
   --cc-ink: #fff;
-  --cc-line: #292929;
+  --cc-line: #ffffff17;
   --cc-cursor: #4459f9;
 }
