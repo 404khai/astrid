@@ -152,6 +152,8 @@ button {
    its own content and nothing paints outside the object it belongs to. */
 .pr-capsule {
   position: relative;
+  /* A capsule owns its paint: the lens can never reach past this box. */
+  contain: paint;
   width: fit-content;
   max-width: var(--stack-w);
   box-sizing: border-box;
@@ -180,7 +182,7 @@ button {
      type, so the width is the glyphs' width, not a guess. */
   /* The line's own width plus the pill's insets, leaving room for the send
      control that settles beside it at the stack's width. */
-  width: clamp(300px, calc(var(--line-w, 0px) + var(--field-slack, 74px)), calc(var(--stack-w) - 58px));
+  width: var(--pill-w, 300px);
   transition: width 0.22s cubic-bezier(0.32, 0.72, 0, 1);
 }
 /* While the field is open the page keeps the stack's width, so widening the
@@ -341,9 +343,11 @@ button {
 
 /* Input row: the field, plus the send button that springs out of its edge. It
    fills the capsule edge to edge, so the goo's own shape is the capsule. */
-/* One goo group holds the pill and the send control, so the button can leave
-   the pill's edge through the liquid and settle beside it. */
+/* Tier one while typing: the pill and the send control, and — between them — the
+   material that stretches as the control detaches. `--pill-w` is the only place
+   the field's width is decided; the pill and its union silhouette both read it. */
 .pr-input-zone {
+  --pill-w: clamp(300px, calc(var(--line-w, 0px) + var(--field-slack, 74px)), calc(var(--stack-w) - 58px));
   position: relative;
   display: flex;
   align-items: center;
@@ -351,12 +355,131 @@ button {
   width: fit-content;
   max-width: var(--stack-w);
 }
-.pr-input-zone > :first-child {
-  min-width: 0;
+.pr-capsule-field[data-typing] {
+  --field-slack: 44px;
 }
-/* The button's own 14 px of air: it settles beside the pill, not on it. */
-.pr-input-zone > div > div:last-child {
-  margin-left: 14px;
+/* The union: pill ∪ neck ∪ button, blurred and alpha-contrasted into one body so
+   the neck reads as the same glass stretching rather than a bridge drawn between
+   two objects. Painted under the real pill and button, which keep their light. */
+.pr-union {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  filter: url(#pr-goo);
+  /* It exists for the separation and nothing else: gone while the field is
+     empty (the control is inside the pill) and gone again once the neck has
+     pinched out. */
+  opacity: 0;
+}
+.pr-input-zone[data-ready] .pr-union {
+  animation: pr-union-let-go 0.14s ease 0.42s forwards;
+}
+@keyframes pr-union-let-go {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+/* The real surfaces always paint over the union: it is the material *between*
+   them, never a lid on top of them. */
+.pr-capsule-field,
+.pr-send {
+  position: relative;
+  z-index: 1;
+}
+.pr-union i {
+  position: absolute;
+  top: 50%;
+  display: block;
+  /* Lit glass, not ink: the neck reads as the same material stretched thin,
+     which is lighter than the thick pill it comes from. */
+  background: linear-gradient(180deg, rgba(46, 50, 61, 0.97), rgba(58, 64, 77, 0.94));
+  transform: translateY(-50%);
+}
+.pr-union i.pr-union-pill {
+  left: 0;
+  width: var(--pill-w);
+  height: 44px;
+  border-radius: 22px;
+}
+.pr-union i.pr-union-button {
+  right: 0;
+  width: 44px;
+  height: 44px;
+  border-radius: 22px;
+  /* Exactly under the real control at every frame, so only its stretched edge
+     ever shows. */
+  transform: translateY(-50%) translateX(calc(-1 * var(--send-gap, 58px))) scale(0.28);
+  transition: transform 0.26s cubic-bezier(0.5, 0, 0.7, 0.4);
+}
+.pr-input-zone[data-ready] .pr-union i.pr-union-button {
+  transform: translateY(-50%);
+  transition: transform 0.34s cubic-bezier(0.34, 1.12, 0.5, 1);
+}
+/* The neck holds thick for a beat, then thins to a pinch — the material letting
+   go rather than two orbs springing apart. */
+.pr-union i.pr-union-neck {
+  right: 44px;
+  width: 26px;
+  height: 44px;
+  border-radius: 50%;
+  /* It rides with the control: tucked inside the pill while the field is empty,
+     stretched across the gap as the control leaves. */
+  transform: translateY(-50%) translateX(calc(-1 * var(--send-gap, 58px)));
+  /* Coming back: the material thickens at once, so the control never lands on a
+     finished neck. */
+  transition:
+    height 0.18s cubic-bezier(0.4, 0, 0.6, 1),
+    transform 0.26s cubic-bezier(0.5, 0, 0.7, 0.4);
+}
+.pr-input-zone[data-ready] .pr-union i.pr-union-neck {
+  transform: translateY(-50%);
+  transition:
+    height 0.22s cubic-bezier(0.5, 0, 0.5, 1) 0.22s,
+    transform 0.34s cubic-bezier(0.34, 1.12, 0.5, 1);
+}
+/* The specular crease along the neck: the light that proves one body, gone the
+   moment the neck pinches out. */
+.pr-neck-gleam {
+  position: absolute;
+  right: 44px;
+  top: 50%;
+  z-index: 2;
+  width: 26px;
+  height: 34px;
+  margin-top: -17px;
+  pointer-events: none;
+  border-radius: 50%;
+  background: radial-gradient(60% 90% at 50% 0%, rgba(255, 255, 255, 0.42), rgba(255, 255, 255, 0) 72%);
+  opacity: 0;
+  /* It rides with the material it lights. */
+  transform: translateX(calc(-1 * var(--send-gap, 58px)));
+  transition:
+    opacity 0.14s ease,
+    transform 0.26s cubic-bezier(0.5, 0, 0.7, 0.4);
+}
+/* Leaving: the neck holds while the control travels, then pinches to nothing
+   after it has arrived — the material letting go, not a spring parting. */
+.pr-input-zone[data-ready] .pr-neck-gleam {
+  opacity: 0;
+  transform: none;
+  transition:
+    opacity 0.16s ease 0.32s,
+    transform 0.34s cubic-bezier(0.34, 1.12, 0.5, 1);
+}
+.pr-input-zone[data-ready] .pr-union i.pr-union-neck {
+  height: 0;
+}
+.pr-input-zone[data-ready] .pr-neck-gleam {
+  opacity: 0;
+}
+/* Before the pinch, the crease is lit. */
+.pr-input-zone:not([data-ready]) .pr-neck-gleam {
+  opacity: 0.5;
+  transition: opacity 0.14s ease 0.04s;
 }
 /* The field inside the capsule: a faint film, so the glass reads as one object
    with an inset field rather than two stacked surfaces. */
@@ -412,7 +535,16 @@ button {
   border-radius: inherit;
   pointer-events: none;
 }
+/* While the capsule is reshaping — opening, closing, following a keystroke —
+   the lens is off and only plain glass shows, then it fades back in once the
+   shape has settled. Nothing ever bends against a map for a rect that moved. */
+.pr-capsule-field[data-lens="settling"] .pr-glass-edge,
+.pr-capsule-field[data-lens="settling"] .pr-glass-fringe {
+  filter: none;
+  opacity: 0;
+}
 .pr-glass-edge {
+  transition: opacity 0.16s ease;
   background:
     radial-gradient(
       70% 130% at var(--gx, 24%) var(--gy, 0%),
@@ -444,6 +576,7 @@ button {
   opacity: 0.32;
   mix-blend-mode: screen;
   filter: url(#pr-lens-fringe);
+  transition: opacity 0.16s ease;
 }
 /* No filter support, no lens: drop the fringe rather than paint a flat ring. */
 .pr-lens-defs {
@@ -508,7 +641,20 @@ button {
     0 6px 14px -8px rgba(52, 66, 240, 0.85);
 }
 .pr-send {
-  transition: opacity 0.18s ease, transform 0.14s cubic-bezier(0.23, 1, 0.32, 1);
+  /* It leaves from inside the pill's right end — where the mic sits — and settles
+     14 px beside it, on the same timing as the neck's pinch. */
+  transform: translateX(calc(-1 * var(--send-gap, 58px))) scale(0.28);
+  transform-origin: 50% 50%;
+  /* Back into the pill on the way in. */
+  transition:
+    transform 0.26s cubic-bezier(0.5, 0, 0.7, 0.4),
+    opacity 0.16s ease;
+}
+.pr-input-zone[data-ready] .pr-send {
+  transform: none;
+  transition:
+    transform 0.34s cubic-bezier(0.34, 1.12, 0.5, 1),
+    opacity 0.2s ease 0.05s;
 }
 @media (hover: hover) and (pointer: fine) {
   .pr-send:not(.pr-send-hidden):hover {

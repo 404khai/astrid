@@ -13,7 +13,7 @@ import type { Mood } from "../studio/faces";
 import { AstroNaut } from "./AstroNaut";
 import { listen, native, send, type Brief, type Incoming } from "./bridge";
 import { useLens } from "./glass";
-import { LensFilter, useLensShape } from "./LensLayer";
+import { GooFilter, LensFilter, useLensShape } from "./LensLayer";
 import "./presence.css";
 
 /** Runtime states → the AstroNaut's mood: Astrid's face *is* the agent state
@@ -423,10 +423,28 @@ function App() {
   // onto the pill as a CSS variable. The stylesheet clamps it between a small
   // pill and the stack's width.
   const capsule = useRef<HTMLDivElement>(null);
+  const zone = useRef<HTMLDivElement>(null);
   const textRef = useRef(text);
   textRef.current = text;
+  // The panel is only as wide as the shut capsule. Opening the field grows the
+  // page from that width to the stack's, and the host only hears about it on the
+  // next layout tick — a frame or two of a 300 px capsule inside a 136 px window.
+  // So the width goes out *before* the layout changes. Keep in step with
+  // `--stack-w` (404) plus `.pr-root`'s 14 px padding on each side.
+  const OPEN_WIDTH = 432;
+  const openField = useCallback(() => {
+    const el = root.current;
+    if (el) {
+      const box = el.getBoundingClientRect();
+      if (box.width > 0 && box.width < OPEN_WIDTH - 1) {
+        send({ type: "size", width: OPEN_WIDTH, height: Math.ceil(box.height) });
+      }
+    }
+    setOpen(true);
+  }, [root]);
+
   const measure = useCallback((value: string) => {
-    const el = capsule.current;
+    const el = zone.current ?? capsule.current;
     if (!el) return;
     const ctx = measureCtx();
     if (!ctx) return;
@@ -467,6 +485,8 @@ function App() {
   const mood: Mood = beat ?? (error || voice.error ? "error" : approval ? "waiting" : (moods[state.state] ?? "idle"));
   const label = approval ? "Waiting for you" : state.label;
   const busy = asking !== null;
+  // Something to send: the moment the control leaves the pill.
+  const ready = !!text.trim() && !voice.listening;
   // The capsule's lens: its map is rebuilt only when the shape settles.
   const lensShape = useLensShape(capsule, open && !busy);
 
@@ -635,11 +655,12 @@ function App() {
           className="pr-avatar"
         aria-label={open ? "Close (drag to move)" : "Ask Astrid (drag to move)"}
         onPointerDown={drag.onPointerDown}
-        onClick={drag.click(() => setOpen(!open))}
+        onClick={drag.click(() => (open ? setOpen(false) : openField()))}
       >
           <AstroNaut mood={mood} size={56} tracking={!open && !busy} />
         </button>
       </div>
+      <GooFilter />
       <LensFilter width={lensShape.width} height={lensShape.height} />
       {busy ? (
         <div className="pr-capsule pr-capsule-state" data-glass-pane>
@@ -658,7 +679,7 @@ function App() {
         </div>
       ) : !open ? (
         <div className="pr-capsule" data-glass-pane>
-          <button type="button" className="pr-open" onClick={() => setOpen(true)}>
+          <button type="button" className="pr-open" onClick={openField}>
             Ask Astrid
           </button>
         </div>
@@ -666,15 +687,28 @@ function App() {
         // One goo group holds the pill and the send control, so as soon as there
         // is something to send the button detaches from the pill through the
         // liquid and settles beside it (Khai: "the control separates fluidly").
-        <div className="pr-input-zone">
-          <Liquid blur={8} contrast={20} fill="var(--glass-field)" shadow={glassRim}>
-            <Liquid.Item transition="bouncy">
-              <div
-                className="pr-capsule pr-capsule-field"
-                ref={capsule}
-                data-typing={text.trim() ? "true" : undefined}
-                data-glass-pane
-              >
+        <div
+          className="pr-input-zone"
+          ref={zone}
+          data-typing={text.trim() ? "true" : undefined}
+          data-ready={ready ? "true" : undefined}
+        >
+          {/* One glass body while the control detaches: the pill, a neck that
+              stretches and pinches, and the button, fused by a high-contrast goo
+              so the silhouette stays continuous until it separates (Khai's WWDC
+              reference). The real pill and button paint their own light on top. */}
+          <span className="pr-union" aria-hidden="true">
+            <i className="pr-union-pill" />
+            <i className="pr-union-neck" />
+            <i className="pr-union-button" />
+          </span>
+          <span className="pr-neck-gleam" aria-hidden="true" />
+          <div
+            className="pr-capsule pr-capsule-field"
+            ref={capsule}
+            data-lens={lensShape.settled ? "on" : "settling"}
+            data-glass-pane
+          >
                 <span className="pr-glass-edge" aria-hidden="true" />
                 <span className="pr-glass-fringe" aria-hidden="true" />
                 <form
@@ -711,24 +745,16 @@ function App() {
                     </button>
                   )}
                 </form>
-              </div>
-            </Liquid.Item>
-            <Liquid.Item
-              transition="bouncy"
-              x={text.trim() && !voice.listening ? 0 : -SEND_GAP}
-              scale={text.trim() && !voice.listening ? 1 : 0.28}
-            >
-              <button
-                type="button"
-                className={`pr-send${text.trim() && !voice.listening ? "" : " pr-send-hidden"}`}
-                aria-label="Send"
-                onClick={() => submit()}
-                tabIndex={text.trim() && !voice.listening ? 0 : -1}
-              >
-                <HugeiconsIcon icon={ArrowUp02Icon} size={20} strokeWidth={2} />
-              </button>
-            </Liquid.Item>
-          </Liquid>
+          </div>
+          <button
+            type="button"
+            className={`pr-send${ready ? "" : " pr-send-hidden"}`}
+            aria-label="Send"
+            onClick={() => submit()}
+            tabIndex={ready ? 0 : -1}
+          >
+            <HugeiconsIcon icon={ArrowUp02Icon} size={20} strokeWidth={2} />
+          </button>
         </div>
       )}
       {substance && (
@@ -770,10 +796,6 @@ function App() {
     </div>
   );
 }
-
-/** The send control is 44 px and settles 14 px off the pill: the goo group
- * travels that far as it detaches. */
-const SEND_GAP = 44 + 14;
 
 /** One 2D context for the field's width measurement, created once: share of the
  * field's own type, measured without touching the DOM. */

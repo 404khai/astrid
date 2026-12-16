@@ -292,3 +292,53 @@ right".
   paint changes — no layout. It stops with the state, holds a still and fully
   legible word under Reduce Motion (`.pr-still`), and pauses when the web view
   reports itself hidden (`.pr-asleep`).
+
+### Amendment 2026-12-16 (sixth): the lens is confined, and the control lets go through the material
+
+Khai, on the shipped build: "once I click to start typing the whole presence just
+distorts and the ui somewhat breaks, before it fixes"; and the send control "does
+not travel as a separate orb — the material itself stretches … a neck forms
+between the capsule and the button, thins to a pinch, the silhouette stays one
+continuous glass body with a specular crease along the neck" (WWDC25 reference).
+
+**The lens can only ever touch the pill.**
+- Its region is given in *user units* and pinned to the capsule's own rect
+  (`filterUnits="userSpaceOnUse"` with explicit `x/y/width/height` and `feImage`
+  at the same size). An `objectBoundingBox` region with percentage primitives
+  resolves against the element's user space in WebKit, which is how a map could
+  end up describing something other than the pill.
+- The capsule declares `contain: paint`, so nothing it paints can reach past its
+  box whatever a filter does.
+- **The lens is off for every reshape.** While the pill is opening, closing or
+  following a keystroke the layers carry `filter: none` and fade in once the rect
+  has not moved for 140 ms (`data-lens="on|settling"`). No frame bends content
+  against a map for a shape that has already changed.
+- **The host never paints glass under rects that moved.** A panel resize hides
+  every lens first and lets the page's next pane report restore them; the page
+  marks its rects stale on any resize so that report is always sent.
+- **The panel is never narrower than the open field.** Opening reports the open
+  width *before* the layout changes (`OPEN_WIDTH`, 432 = `--stack-w` + the root's
+  gutters), so the web view cannot spend a frame painting a 300 px capsule inside
+  a 136 px window.
+
+**Separating is a metaball, not a spring.** `.pr-input-zone` holds a union layer
+— the pill, a neck and the button, all painted in the pill's own glass and fused
+by one goo filter (`feGaussianBlur` + an alpha contrast + `atop`, `#pr-goo`), so
+nearby shapes read as one body with a meniscus rather than two objects with a
+bridge drawn between them. The control leaves the pill's right end (the mic's
+slot) and settles 14 px out over 340 ms on a slight overshoot; the neck rides
+with it and holds its full 44 px thickness until the control has arrived, then
+pinches to nothing over 220 ms; a specular crease (`.pr-neck-gleam`) rides the
+same motion and fades with the neck. The union is invisible while the field is
+empty and again once the neck has pinched (a `let-go` animation), so it never
+lives on screen as a second surface. Both the pill and the control stay their own
+clickable elements throughout — the union is `aria-hidden` and `pointer-events:
+none`, and the real surfaces paint above it.
+
+**What was verified, and what was not.** The open transition was filmed at 60 fps
+in the real panel over two launch cycles and checked frame by frame, and the
+transition was reproduced in Chrome *and* WebKit (Playwright's WebKit build) at
+first-paint, mid-resize and settled — clean in all of them. The click itself
+cannot be scripted on this machine (`osascript` has no assistive access, and
+posted CGEvents are dropped), so the click path is covered by construction — the
+lens-off rule and the eager width report — rather than by a recorded click.

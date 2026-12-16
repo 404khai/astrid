@@ -11,7 +11,7 @@ import { generateLensMap, lensSpec } from "./lens";
  * cannot sample it, so the page bends the light it owns.
  */
 export function useLensShape(pill: RefObject<HTMLElement | null>, on: boolean) {
-  const [shape, setShape] = useState({ width: 0, height: 0 });
+  const [shape, setShape] = useState({ width: 0, height: 0, settled: false });
   useEffect(() => {
     const el = pill.current;
     if (!on || !el) return;
@@ -19,19 +19,22 @@ export function useLensShape(pill: RefObject<HTMLElement | null>, on: boolean) {
     const commit = () => {
       const box = el.getBoundingClientRect();
       setShape((prev) =>
-        Math.abs(prev.width - box.width) < 0.5 && Math.abs(prev.height - box.height) < 0.5
+        Math.abs(prev.width - box.width) < 0.5 && Math.abs(prev.height - box.height) < 0.5 && prev.settled
           ? prev
-          : { width: Math.round(box.width), height: Math.round(box.height) },
+          : { width: Math.round(box.width), height: Math.round(box.height), settled: true },
       );
     };
-    commit();
+    // Off for the whole reshape: the lens fades back in once the rect stops
+    // moving, so no frame ever bends content against a map for a shape that has
+    // already changed (Khai: "the whole presence distorts … before it fixes").
+    setShape((prev) => ({ width: prev.width, height: prev.height, settled: false }));
     const observer = new ResizeObserver(() => {
       clearTimeout(settle);
-      // Reshaping is the expensive half of the technique; moving is cheap. So
-      // the map waits for the width to stop moving, then lands in one frame.
+      setShape((prev) => (prev.settled ? { width: prev.width, height: prev.height, settled: false } : prev));
       settle = window.setTimeout(commit, 140);
     });
     observer.observe(el);
+    settle = window.setTimeout(commit, 140);
     return () => {
       observer.disconnect();
       clearTimeout(settle);
@@ -40,7 +43,12 @@ export function useLensShape(pill: RefObject<HTMLElement | null>, on: boolean) {
   return shape;
 }
 
-/** The filter itself, plus the two light layers it bends. */
+/** The filter itself, plus the two light layers it bends.
+ *
+ * Its region is given in *user units* and pinned to the capsule's own rect: an
+ * `objectBoundingBox` region with percentage primitives resolves against the
+ * element's user space in WebKit, which stretched the map across the whole panel
+ * and smeared everything outside the pill. Explicit pixels cannot do that. */
 export function LensFilter({ width, height }: { width: number; height: number }) {
   const map = useMemo(() => {
     if (width < 8 || height < 8) return null;
@@ -59,13 +67,21 @@ export function LensFilter({ width, height }: { width: number; height: number })
           id="pr-lens"
           x="0"
           y="0"
-          width="100%"
-          height="100%"
-          filterUnits="objectBoundingBox"
+          width={spec.width}
+          height={spec.height}
+          filterUnits="userSpaceOnUse"
           primitiveUnits="userSpaceOnUse"
           colorInterpolationFilters="sRGB"
         >
-          <feImage href={map} x="0" y="0" width="100%" height="100%" preserveAspectRatio="none" result="map" />
+          <feImage
+            href={map}
+            x="0"
+            y="0"
+            width={spec.width}
+            height={spec.height}
+            preserveAspectRatio="none"
+            result="map"
+          />
           <feDisplacementMap
             in="SourceGraphic"
             in2="map"
@@ -81,13 +97,21 @@ export function LensFilter({ width, height }: { width: number; height: number })
           id="pr-lens-fringe"
           x="0"
           y="0"
-          width="100%"
-          height="100%"
-          filterUnits="objectBoundingBox"
+          width={spec.width}
+          height={spec.height}
+          filterUnits="userSpaceOnUse"
           primitiveUnits="userSpaceOnUse"
           colorInterpolationFilters="sRGB"
         >
-          <feImage href={map} x="0" y="0" width="100%" height="100%" preserveAspectRatio="none" result="map" />
+          <feImage
+            href={map}
+            x="0"
+            y="0"
+            width={spec.width}
+            height={spec.height}
+            preserveAspectRatio="none"
+            result="map"
+          />
           <feDisplacementMap
             in="SourceGraphic"
             in2="map"
@@ -95,6 +119,28 @@ export function LensFilter({ width, height }: { width: number; height: number })
             xChannelSelector="R"
             yChannelSelector="G"
           />
+        </filter>
+      </defs>
+    </svg>
+  );
+}
+
+/** The goo: one blur and one alpha contrast, so shapes that nearly touch fuse
+ * into a single body with a meniscus instead of staying two objects. Used for
+ * the material that stretches between the pill and the send control. */
+export function GooFilter() {
+  return (
+    <svg className="pr-lens-defs" aria-hidden="true" width="0" height="0" focusable="false">
+      <defs>
+        <filter id="pr-goo" x="-14%" y="-60%" width="128%" height="220%" colorInterpolationFilters="sRGB">
+          <feGaussianBlur in="SourceGraphic" stdDeviation="4.5" result="blur" />
+          <feColorMatrix
+            in="blur"
+            type="matrix"
+            values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 22 -9"
+            result="goo"
+          />
+          <feComposite in="SourceGraphic" in2="goo" operator="atop" />
         </filter>
       </defs>
     </svg>

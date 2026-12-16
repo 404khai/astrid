@@ -202,7 +202,16 @@ final class AskController: NSObject, WKScriptMessageHandler, WKNavigationDelegat
         switch type {
         case "size":
             if let w = body["width"] as? Double, let h = body["height"] as? Double, w > 0, h > 0 {
+                let resized = abs(contentSize.width - w) > 0.5 || abs(contentSize.height - h) > 0.5
                 contentSize = NSSize(width: w, height: h)
+                if resized {
+                    // A resize moves every pane under its own lens. Rather than
+                    // leave real glass sitting under rects that no longer exist —
+                    // which reads as the whole panel smearing for a frame or two
+                    // — the lens goes away for the resize and comes back with the
+                    // page's next pane report (the page always sends one).
+                    lens.hide()
+                }
                 if following {
                     panel.setContentSize(NSSize(width: min(w, 520), height: h))
                 } else {
