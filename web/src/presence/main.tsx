@@ -337,7 +337,8 @@ function App() {
 
   // The glass under the input: the host's real lens where it has one, the
   // stylesheet's own glass everywhere else.
-  useLens(root, open);
+  // A nudge can be up while the capsule is shut: its pane needs glass too.
+  useLens(root, open || nudge !== null);
 
   speakingHint = setSpeaking;
   const speakingRef = useRef(speaking);
@@ -502,39 +503,6 @@ function App() {
     if (choice !== "yes") setNudge(null);
   };
 
-  if (!open) {
-    return (
-      <div className={`pr-root pr-collapsed${nudge ? " pr-nudging" : ""}`} ref={root}>
-        {nudge && (
-          <div className="pr-nudge" role="status" aria-live="polite" data-glass-pane>
-            <p>{nudge.text}</p>
-            <div className="pr-op-actions">
-              {nudge.buttons.map((b) => (
-                <button
-                  key={b.id}
-                  type="button"
-                  className={b.id === "yes" ? "pr-btn" : "pr-btn pr-btn-ghost"}
-                  onClick={() => answerNudge(nudge, b.id)}
-                >
-                  {b.label}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-        <button
-          type="button"
-          className="pr-mark"
-          aria-label="Ask Astrid (drag to move)"
-          onPointerDown={drag.onPointerDown}
-          onClick={drag.click(() => setOpen(true))}
-        >
-          <AstroNaut size={52} tracking />
-        </button>
-      </div>
-    );
-  }
-
   if (mode === "voice") {
     const ring = voice.listening ? "listening" : speaking ? "speaking" : busy ? "processing" : "idle";
     const caption = voice.listening
@@ -584,107 +552,140 @@ function App() {
     );
   }
 
+  // Two tiers on one axis (ADR 0033 amendment, after Khai's Skydive references):
+  // under the avatar a state pill that hugs its content — the input while you
+  // can type, the run's state and a stop control while she works — and, with
+  // real air below it, a separate glass capsule for the substance: the ask, an
+  // approval, an error, the answer or a brief. Each tier is sized to its own
+  // content, and the avatar never moves while an answer grows underneath.
+  const substance =
+    busy || answer || error || voice.error || calendarEvent || approval || !!question;
   return (
-    <div className="pr-root" data-lens={lens} ref={root}>
+    <div className={`pr-root${open ? "" : " pr-closed"}`} data-lens={lens} ref={root}>
       {voice.listening && !busy ? (
         <VoiceHalo state="listening" stream={voice.stream} analyser={voice.analyser.current} reduced={reduced} />
       ) : speaking ? (
         <VoiceHalo state="speaking" stream={null} analyser={speakerAnalyser.current} reduced={reduced} />
       ) : null}
-      <Liquid blur={8} contrast={20} fill="var(--glass-fill)" shadow={glassRim}>
-        {voice.error && !busy && (
-          <Liquid.Item transition="smooth">
-            <div className="pr-card" data-glass-pane>
-              <p className="pr-error">{voice.error}</p>
-            </div>
-          </Liquid.Item>
-        )}
-        {(busy || answer || error || calendarEvent) && !voice.listening && (!canvasOpen || approval || error) && (
-          <Liquid.Item transition="smooth">
-            <div className="pr-card" data-glass-pane aria-live="polite">
-              {busy && (
-                <div className="pr-status pr-handle" onPointerDown={drag.onPointerDown}>
-                  <AstroNaut mood={mood} size={26} />
-                  <span>{label}</span>
-                </div>
-              )}
-              {busy && <p className="pr-ask">“{asking}”</p>}
-              {question}
-              {calendarEvent && !busy && <EventCard event={calendarEvent} />}
-              {approval && <ApprovalCard approval={approval} onDecide={decide} />}
-              {error && !busy && <p className="pr-error">{error}</p>}
-              {answer && !busy && !canvasOpen && (
-                <AnswerView
-                  answer={answer}
-                  speaking={speaking}
-                  onSpeak={() => (speaking ? send({ type: "speak-stop" }) : speak(spoken(answer)))}
-                />
-              )}
-            </div>
-          </Liquid.Item>
-        )}
-        <div className="pr-input-row">
-          <Liquid.Item transition="bouncy">
-            <form
-              className="pr-input"
-              data-glass-pane
-              onSubmit={(e) => {
-                e.preventDefault();
-                submit();
-              }}
-            >
-              <button
-                type="button"
-                className="pr-input-mark"
-                aria-label="Close (drag to move)"
-                onPointerDown={drag.onPointerDown}
-                onClick={drag.click(() => setOpen(false))}
-              >
-                {busy ? <AstroNaut mood={mood} size={26} /> : <AstroNaut size={26} tracking />}
-              </button>
-              <input
-                ref={input}
-                value={text}
-                disabled={busy}
-                placeholder={busy ? "Astrid is on it…" : voice.listening ? "Listening…" : "Ask anything, or tell me what to do on screen…"}
-                onChange={(e) => {
-                  setText(e.target.value);
-                  if (!e.target.value.trim()) dictated.current = false;
-                }}
-                aria-label="Ask Astrid"
-              />
-              {!busy && (!text.trim() || voice.listening) && (
-                <button
-                  type="button"
-                  className={`pr-mic${voice.listening ? " pr-mic-on" : ""}`}
-                  aria-label="Talk with Astrid (voice mode)"
-                  title="Voice mode · hold ⌥Space for a quick question"
-                  onClick={enterVoice}
-                >
-                  <HugeiconsIcon icon={AudioWave01Icon} size={18} strokeWidth={2} />
-                </button>
-              )}
-            </form>
-          </Liquid.Item>
-          {/* The send button lives behind the input's right edge and springs out
-              through the goo as soon as there is something to send. */}
-          <Liquid.Item
-            transition="bouncy"
-            x={text.trim() && !busy && !voice.listening ? 0 : -(44 + 24)}
-            scale={text.trim() && !busy && !voice.listening ? 1 : 0.3}
-          >
+      {/* The avatar is the anchor and the face: drag it to move Astrid, press it
+          to open or close the field. Her mood is the agent state. */}
+      <button
+        type="button"
+        className="pr-avatar"
+        aria-label={open ? "Close (drag to move)" : "Ask Astrid (drag to move)"}
+        onPointerDown={drag.onPointerDown}
+        onClick={drag.click(() => setOpen(!open))}
+      >
+        <AstroNaut mood={mood} size={56} tracking={!open && !busy} />
+      </button>
+      <div className={`pr-capsule${busy ? " pr-capsule-state" : ""}`} data-glass-pane>
+        {busy ? (
+          <div className="pr-state pr-handle" onPointerDown={drag.onPointerDown} aria-live="polite">
+            <span>{label}</span>
             <button
               type="button"
-              className={`pr-send${text.trim() && !busy && !voice.listening ? "" : " pr-send-hidden"}`}
-              aria-label="Send"
-              onClick={() => submit()}
-              tabIndex={text.trim() && !busy && !voice.listening ? 0 : -1}
+              className="pr-stop"
+              aria-label="Stop Astrid"
+              title="Stop · Esc"
+              onClick={() => send({ type: "cancel" })}
             >
-              <HugeiconsIcon icon={ArrowUp02Icon} size={20} strokeWidth={2} />
+              <HugeiconsIcon icon={StopIcon} size={14} strokeWidth={2} />
             </button>
-          </Liquid.Item>
+          </div>
+        ) : (
+          <Liquid blur={8} contrast={20} fill="var(--glass-field)" shadow={glassRim}>
+            <div className="pr-input-row">
+              <Liquid.Item transition="bouncy">
+                <form
+                  className="pr-input"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    submit();
+                  }}
+                >
+                  <input
+                    ref={input}
+                    value={text}
+                    placeholder={
+                      voice.listening ? "Listening…" : open ? "Ask anything, or tell me what to do on screen…" : "Ask Astrid"
+                    }
+                    onChange={(e) => {
+                      setText(e.target.value);
+                      if (!e.target.value.trim()) dictated.current = false;
+                    }}
+                    onFocus={() => !open && setOpen(true)}
+                    aria-label="Ask Astrid"
+                  />
+                  {(!text.trim() || voice.listening) && (
+                    <button
+                      type="button"
+                      className={`pr-mic${voice.listening ? " pr-mic-on" : ""}`}
+                      aria-label="Talk with Astrid (voice mode)"
+                      title="Voice mode · hold ⌥Space for a quick question"
+                      onClick={enterVoice}
+                    >
+                      <HugeiconsIcon icon={AudioWave01Icon} size={18} strokeWidth={2} />
+                    </button>
+                  )}
+                </form>
+              </Liquid.Item>
+              {/* The send button springs out of the field's edge through the goo
+                  as soon as there is something to send. */}
+              <Liquid.Item
+                transition="bouncy"
+                x={text.trim() && !voice.listening ? 0 : -(44 + 24)}
+                scale={text.trim() && !voice.listening ? 1 : 0.3}
+              >
+                <button
+                  type="button"
+                  className={`pr-send${text.trim() && !voice.listening ? "" : " pr-send-hidden"}`}
+                  aria-label="Send"
+                  onClick={() => submit()}
+                  tabIndex={text.trim() && !voice.listening ? 0 : -1}
+                >
+                  <HugeiconsIcon icon={ArrowUp02Icon} size={20} strokeWidth={2} />
+                </button>
+              </Liquid.Item>
+            </div>
+          </Liquid>
+        )}
+      </div>
+      {substance && (
+        <div className="pr-substance" data-glass-pane>
+          <div className="pr-card" aria-live="polite">
+            {busy && <p className="pr-ask">“{asking}”</p>}
+            {question}
+            {approval && <ApprovalCard approval={approval} onDecide={decide} />}
+            {calendarEvent && !busy && <EventCard event={calendarEvent} />}
+            {error && <p className="pr-error">{error}</p>}
+            {voice.error && !busy && <p className="pr-error">{voice.error}</p>}
+            {answer && !busy && !canvasOpen && (
+              <AnswerView
+                answer={answer}
+                speaking={speaking}
+                onSpeak={() => (speaking ? send({ type: "speak-stop" }) : speak(spoken(answer)))}
+              />
+            )}
+          </div>
         </div>
-      </Liquid>
+      )}
+      {nudge && (
+        <div className="pr-nudge" role="status" aria-live="polite" data-glass-pane>
+          <p>{nudge.text}</p>
+          <div className="pr-op-actions">
+            {nudge.buttons.map((b) => (
+              <button
+                key={b.id}
+                type="button"
+                className={b.id === "yes" ? "pr-btn" : "pr-btn pr-btn-ghost"}
+                onClick={() => answerNudge(nudge, b.id)}
+              >
+                {b.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

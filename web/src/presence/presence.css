@@ -26,6 +26,8 @@
   /* A faint film for panels that sit *on* glass: a lightening, not a second
      translucent surface. */
   --glass-film: rgba(255, 255, 255, 0.06);
+  /* The input field's own film inside the capsule (the goo paints this). */
+  --glass-field: rgba(255, 255, 255, 0.07);
   --glass-hairline: rgba(255, 255, 255, 0.1);
   --line: rgba(255, 255, 255, 0.1);
   --glass-rim: conic-gradient(
@@ -62,45 +64,40 @@ button {
 #root {
   display: inline-block;
 }
+/* One vertical composition (ADR 0033 amendment): the AstroNaut on top, the
+   glass capsule under her, both on the same axis, pinned to the top of the
+   screen by the host. The capsule hugs its content and grows downward. */
 .pr-root {
   display: inline-flex;
   flex-direction: column;
-  align-items: flex-end;
-  padding: 18px;
-  width: 440px;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px 14px;
   box-sizing: border-box;
 }
-.pr-collapsed {
-  width: auto;
-  padding: 10px;
-}
-.pr-mark {
+.pr-avatar {
   display: grid;
   place-items: center;
-  width: 64px;
-  height: 56px;
+  width: 68px;
+  height: 58px;
+  cursor: grab;
+  touch-action: none;
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.35));
   animation: pr-bob 2.4s ease-in-out infinite;
-  filter: drop-shadow(0 2px 4px #0006);
 }
-.pr-mark,
-.pr-input-mark,
+.pr-avatar:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 14px;
+}
 .pr-handle {
   cursor: grab;
   touch-action: none;
-}
-.pr-mark .astrid-logo {
-  width: 52px;
-  height: 42px;
 }
 /* AstroNaut marks (docs › AstroNauts) carry their own size from the component. */
 .pr-root .astronaut,
 .pr-root .astronaut svg {
   display: block;
-}
-.pr-mark:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-  border-radius: 12px;
 }
 @keyframes pr-bob {
   50% {
@@ -108,40 +105,104 @@ button {
   }
 }
 
-/* Input row: input pill + the send button that morphs out of it. */
+/* The capsule: the one "black to glass" box. It hugs the input, and every
+   answer grows inside it under the field. */
+.pr-capsule {
+  position: relative;
+  width: 404px;
+  box-sizing: border-box;
+  border-radius: 26px;
+  background: var(--tint, var(--glass-tint));
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.26),
+    inset 0 -10px 18px -14px rgba(0, 0, 0, 0.34),
+    inset 0 10px 18px -16px rgba(255, 255, 255, 0.45);
+}
+.pr-root[data-lens="native"] .pr-capsule {
+  --tint: var(--glass-tint-native);
+}
+/* While she works the capsule is a state pill: only as wide as its word. */
+.pr-capsule-state {
+  width: max-content;
+}
+/* Shut, it is only the field: a small capsule under the avatar. */
+.pr-closed .pr-capsule {
+  width: 268px;
+}
+
+/* The state pill: the run's word and a stop control, only as wide as its content. */
+.pr-state {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 44px;
+  padding: 0 8px 0 16px;
+  font: 400 11px/16px var(--mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #e2e2e8;
+  white-space: nowrap;
+}
+.pr-stop {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 15px;
+  display: grid;
+  place-items: center;
+  color: #f2f2f4;
+  background: var(--glass-film);
+  box-shadow: inset 0 0 0 1px var(--glass-hairline);
+  transition: transform 0.14s cubic-bezier(0.23, 1, 0.32, 1);
+}
+.pr-stop:active {
+  transform: scale(0.92);
+}
+.pr-stop:focus-visible {
+  outline: 2px solid var(--eye);
+  outline-offset: 2px;
+}
+
+/* Tier two: the substance in its own capsule, a level denser than the state
+   pill and further down, so it reads as a different weight of the same glass. */
+.pr-substance {
+  width: 404px;
+  margin-top: 6px;
+  box-sizing: border-box;
+  border-radius: 26px;
+  background: var(--glass-card);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.2),
+    inset 0 -10px 18px -14px rgba(0, 0, 0, 0.32);
+}
+.pr-root[data-lens="native"] .pr-substance {
+  background: var(--glass-card-native);
+}
+
+/* Input row: the field, plus the send button that springs out of its edge. */
 .pr-input-row {
   display: flex;
   align-items: center;
   /* Wide enough that the goo bridge snaps once the send button settles. */
   gap: 24px;
   width: 100%;
-  margin-top: 10px;
+  padding: 4px;
+  box-sizing: border-box;
 }
 .pr-input-row > :first-child {
   flex: 1;
 }
+/* The field inside the capsule: a faint film, so the glass reads as one object
+   with an inset field rather than two stacked surfaces. */
 .pr-input {
-  --tint: var(--glass-tint);
   position: relative;
   isolation: isolate;
   display: flex;
   align-items: center;
   gap: 10px;
-  height: 52px;
-  padding: 0 16px 0 var(--gutter);
-  border-radius: 26px;
-  background: var(--tint);
-  /* The lens body: a catch-light along the top edge, a soft shadow pooling at
-     the bottom, and the thick inner edge that reads as glass rather than a flat
-     fill. No border: the material separates itself from the desktop. */
-  box-shadow:
-    inset 0 1px 1px rgba(255, 255, 255, 0.26),
-    inset 0 -10px 18px -14px rgba(0, 0, 0, 0.34),
-    inset 0 10px 18px -16px rgba(255, 255, 255, 0.45);
-}
-/* Real macOS glass is under the pill: keep its frosting visible. */
-.pr-root[data-lens="native"] .pr-input {
-  --tint: var(--glass-tint-native);
+  height: 44px;
+  padding: 0 6px 0 14px;
+  border-radius: 22px;
 }
 
 /* The sheen: light pooling where the pointer is (--gx/--gy, see glass.ts), a
@@ -247,19 +308,14 @@ button {
 
 /* Status + answer card. */
 .pr-card {
-  width: 404px;
   box-sizing: border-box;
   max-height: 520px;
   overflow-y: auto;
-  /* A pane of the same glass as the pill, smoked enough for dense text over
-     any wallpaper; the host's lens frosts it where it can. */
+  /* The answer body inside the capsule: no surface of its own, the capsule is
+     the material. It hugs its content and grows downward under the field. */
   position: relative;
-  background: var(--glass-card);
+  width: auto;
   padding: 16px var(--gutter) 18px;
-  border-radius: 22px;
-  box-shadow:
-    inset 0 1px 1px rgba(255, 255, 255, 0.2),
-    inset 0 -10px 18px -14px rgba(0, 0, 0, 0.32);
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -710,7 +766,8 @@ button {
   gap: 8px;
 }
 .pr-nudge {
-  max-width: 280px;
+  width: 404px;
+  box-sizing: border-box;
   padding: 12px 14px;
   border-radius: 16px 16px 4px 16px;
   position: relative;
@@ -815,24 +872,23 @@ button.pr-event:focus-visible {
     linear-gradient(#000 0 0);
   mask-composite: exclude;
 }
-/* Real macOS glass is under the panes: keep its frosting visible. */
-.pr-root[data-lens="native"] .pr-card,
+/* Real macOS glass is under the panes: keep its frosting visible. The card is
+   only padding inside the substance capsule, so it paints nothing of its own. */
 .pr-root[data-lens="native"] .pr-nudge,
 .pr-root[data-lens="native"] .pr-op-box {
   background: var(--glass-card-native);
 }
 @media (prefers-reduced-transparency: reduce) {
-  .pr-card,
+  .pr-capsule,
+  .pr-substance,
   .pr-nudge,
-  .pr-op-box,
-  .pr-root[data-lens="native"] .pr-card,
-  .pr-root[data-lens="native"] .pr-nudge,
-  .pr-root[data-lens="native"] .pr-op-box {
+  .pr-op-box {
     background: #1b1b1f;
   }
 }
 @media (prefers-contrast: more) {
-  .pr-card,
+  .pr-capsule,
+  .pr-substance,
   .pr-nudge,
   .pr-op-box {
     background: #101014;

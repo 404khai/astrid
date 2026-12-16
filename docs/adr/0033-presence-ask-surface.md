@@ -118,3 +118,34 @@ calendar or runtime protocol changes.
   backdrop effect, so panes never warp each other), a glass canvas panel
   (still flat, out of this slice), video or hover states beyond the pointer
   highlight, and any morph from the collapsed mark into the pill.
+
+### Amendment 2026-12-16 (second): the presence lives at the top, in two tiers
+
+Khai: "Astrid should always be, like, at the top of my screen, and then it will
+be like the Astrid avatar, and then the generated UI comes under it, in like the
+black-to-glass box component … like this Skydive." Two references: a soft mark
+with a short glass state pill under it, and, further down, a separate capsule
+holding what was said.
+
+- **Anchored at the top centre.** The panel's anchor is the top of the visible
+  frame (under the menu bar / notch), horizontally centred; the panel grows
+  *downward* as content arrives, so the avatar never jumps. Dragging still moves
+  Astrid, from the avatar or the state pill.
+- **Two tiers on one axis, each hugging its content.**
+  - *Tier one* is the avatar and, directly under it, a state pill: the input
+    field while you can type (a small capsule when shut, the full field when
+    open), or the run's word and a stop control while she works.
+  - *Tier two* is a separate capsule with real air above it
+    (`--pr-substance`), a level denser than the state pill, holding the
+    substance: the ask, an approval, an error, the answer or a brief. It is a
+    weight of the same glass, never a black fill.
+- **The field stays in tier one.** Khai allowed moving it into tier two while a
+  conversation is active; it stays put because the caret's home should not move
+  between typing and reading — while she runs, the same pill becomes the state
+  with a stop control, so the position never changes hands.
+- **The status row is gone.** The mark no longer repeats inside a card: the
+  avatar above *is* the state (its mood), and the pill says the word.
+- **One gutter** now follows the capsule's padding (`--gutter`, 18 px) through
+  the field, the substance and the buttons.
+- Nudges hang under tier two, on the same axis, and are glass panes too, so a
+  bubble raised while the capsule is shut still gets the host's lens.

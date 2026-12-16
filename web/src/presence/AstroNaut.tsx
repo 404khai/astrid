@@ -34,6 +34,19 @@ const FALLBACK_EYES: Partial<Record<Mood, EyeExpression>> = {
   posting: "composing",
 };
 
+/** Reduce Motion, followed live: the mark system only reads it at mount, so a
+ * change while a mood is playing has to reach the renderer as a new `animate`. */
+function useReducedMotion() {
+  const [reduced, setReduced] = useState(() => matchMedia("(prefers-reduced-motion: reduce)").matches);
+  useEffect(() => {
+    const query = matchMedia("(prefers-reduced-motion: reduce)");
+    const change = () => setReduced(query.matches);
+    query.addEventListener("change", change);
+    return () => query.removeEventListener("change", change);
+  }, []);
+  return reduced;
+}
+
 /** Eyes follow the pointer: travel in the mark's 512 box, easing off at the edges. */
 const GAZE = { x: 16, y: 12 };
 
@@ -79,6 +92,7 @@ export function AstroNaut({
   tracking?: boolean;
 }) {
   const atRest = mood === "idle";
+  const reduced = useReducedMotion();
   const [host, look] = useGaze(tracking && atRest);
   if (!ASTRONAUT) return <AstridLogo animated={!atRest} tracking={tracking} expression={atRest ? undefined : FALLBACK_EYES[mood] ?? "idle"} />;
   return (
@@ -95,7 +109,7 @@ export function AstroNaut({
         mood={mood}
         blink={atRest}
         look={atRest ? look : undefined}
-        animate
+        animate={!reduced}
         size={size}
       />
     </span>

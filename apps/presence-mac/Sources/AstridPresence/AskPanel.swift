@@ -61,11 +61,12 @@ final class AskController: NSObject, WKScriptMessageHandler, WKNavigationDelegat
     private var childInput: FileHandle?
     private var buffer = Data()
     private var contentSize = NSSize(width: 84, height: 76)
-    /// Bottom-centre of the panel in screen points. Starts at the centre of the
-    /// main screen; dragging moves it. The panel grows upward around it.
+    /// Top-centre of the panel in screen points. Starts at the top of the main
+    /// screen (under the menu bar); dragging moves it. The panel grows downward
+    /// from it, so the avatar stays put while an answer grows under her.
     private var anchor: NSPoint = {
         let visible = (NSScreen.main ?? NSScreen.screens.first)?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
-        return NSPoint(x: visible.midX, y: visible.midY - 38)
+        return NSPoint(x: visible.midX, y: visible.maxY - 6)
     }()
     private static let margin: CGFloat = 20
     private var pointerTimer: Timer?
@@ -188,7 +189,7 @@ final class AskController: NSObject, WKScriptMessageHandler, WKNavigationDelegat
         let screen = NSScreen.screens.first { $0.frame.contains(anchor) } ?? NSScreen.main ?? NSScreen.screens.first
         guard let visible = screen?.visibleFrame else { return }
         let size = NSSize(width: min(contentSize.width, 520), height: min(contentSize.height, visible.height - 2 * Self.margin))
-        var frame = NSRect(x: anchor.x - size.width / 2, y: anchor.y, width: size.width, height: size.height)
+        var frame = NSRect(x: anchor.x - size.width / 2, y: anchor.y - size.height, width: size.width, height: size.height)
         frame.origin.x = min(max(frame.minX, visible.minX), visible.maxX - frame.width)
         frame.origin.y = min(max(frame.minY, visible.minY), visible.maxY - frame.height)
         panel.setFrame(frame, display: true)
@@ -217,7 +218,7 @@ final class AskController: NSObject, WKScriptMessageHandler, WKNavigationDelegat
                 anchor.y -= dy
                 place()
                 let frame = panel.frame
-                anchor = NSPoint(x: frame.midX, y: frame.minY)
+                anchor = NSPoint(x: frame.midX, y: frame.maxY)
             }
         case "glass":
             // ADR 0033 amendment: where the page's glass panes are (the input
@@ -230,6 +231,7 @@ final class AskController: NSObject, WKScriptMessageHandler, WKNavigationDelegat
                           let w = pane["width"] as? Double, let h = pane["height"] as? Double, w > 0, h > 0 else { return nil }
                     return GlassLens.Pane(rect: CGRect(x: x, y: y, width: w, height: h), radius: pane["radius"] as? Double ?? 20)
                 }
+                if ProcessInfo.processInfo.environment["ASTRID_GLASS_DEBUG"] != nil { FileHandle.standardError.write("\(panes.map { "\($0.rect) r\($0.radius)" })\n".data(using: .utf8)!) }
                 lens.place(panes)
                 if lens.isNative, !toldGlass {
                     toldGlass = true
@@ -308,14 +310,14 @@ final class AskController: NSObject, WKScriptMessageHandler, WKNavigationDelegat
             let next = NSPoint(x: mouse.x + offset.x, y: mouse.y + offset.y)
             if next != self.anchor {
                 self.anchor = next
-                self.panel.setFrameOrigin(NSPoint(x: next.x - self.panel.frame.width / 2, y: next.y))
+                self.panel.setFrameOrigin(NSPoint(x: next.x - self.panel.frame.width / 2, y: next.y - self.panel.frame.height))
             }
             if NSEvent.pressedMouseButtons & 1 == 0 {
                 timer.invalidate()
                 self.dragTimer = nil
                 self.place()
                 let frame = self.panel.frame
-                self.anchor = NSPoint(x: frame.midX, y: frame.minY)
+                self.anchor = NSPoint(x: frame.midX, y: frame.maxY)
             }
         }
         RunLoop.main.add(timer, forMode: .common)

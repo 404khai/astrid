@@ -52,6 +52,19 @@ final class GlassLens: NSView {
         }
     }
 
+    /// A rounded clipping container: the glass inside can only ever show
+    /// through the capsule, whatever the material draws.
+    private final class Clip: NSView {
+        var radius: CGFloat = 26
+        override func layout() {
+            super.layout()
+            wantsLayer = true
+            layer?.cornerRadius = radius
+            layer?.cornerCurve = .continuous
+            layer?.masksToBounds = true
+        }
+    }
+
     private func makeLens() -> NSView {
         if #available(macOS 26.0, *) {
             let glass = NSGlassEffectView()
@@ -75,23 +88,25 @@ final class GlassLens: NSView {
         super.layout()
         guard bounds.width > 0, bounds.height > 0 else { return }
         while views.count < panes.count {
-            let lens = makeLens()
+            let clip = Clip()
+            let glass = makeLens()
+            glass.frame = clip.bounds
+            glass.autoresizingMask = [.width, .height]
+            clip.addSubview(glass)
             // Under the web view, never over it: the page's text and mark stay
             // crisp and the glass only shows through a pane's transparent body.
-            addSubview(lens, positioned: .below, relativeTo: subviews.first)
-            views.append(lens)
+            addSubview(clip, positioned: .below, relativeTo: subviews.first)
+            views.append(clip)
         }
-        for (lens, pane) in zip(views, panes) {
+        for (view, pane) in zip(views, panes) {
             // Page y grows downward from the top of the panel; view y grows upward.
-            lens.frame = NSRect(x: pane.rect.minX, y: bounds.height - pane.rect.maxY, width: pane.rect.width, height: pane.rect.height)
-            lens.isHidden = false
-            if #available(macOS 26.0, *), let glass = lens as? NSGlassEffectView {
+            view.frame = NSRect(x: pane.rect.minX, y: bounds.height - pane.rect.maxY, width: pane.rect.width, height: pane.rect.height)
+            view.isHidden = false
+            guard let clip = view as? Clip else { continue }
+            clip.radius = pane.radius
+            clip.needsLayout = true
+            if #available(macOS 26.0, *), let glass = clip.subviews.first as? NSGlassEffectView {
                 glass.cornerRadius = pane.radius
-            } else {
-                lens.wantsLayer = true
-                lens.layer?.cornerRadius = pane.radius
-                lens.layer?.masksToBounds = true
-                lens.layer?.cornerCurve = .continuous
             }
         }
     }
