@@ -10,6 +10,8 @@ export const FORM_LABEL: Record<Form, string> = { classic: "Classic", round: "Ro
   dome: "Dome", capsule: "Capsule", keystone: "Keystone", crest: "Crest", rampart: "Rampart", ticket: "Ticket", lynx: "Lynx", bracket: "Bracket", sprocket: "Sprocket" };
 
 const L = 51.3, R = 460.2, MX = (L + R) / 2, MY = 255.7, T = 50;
+/** The curved corner radii of the mark, in its 512 box: arch and window bends, side corners, eye-window walls. Rounded eyes reuse these. */
+export const CURVED_RADIUS = 12, CURVED_SIDE = 28, CURVED_WALL = 20;
 const rise = (x0: number, x1: number, y0: number, y1: number, n = 10): P[] =>
   Array.from({ length: n + 1 }, (_, i) => { const k = i / n, s = k * k * (3 - 2 * k); return [x0 + (x1 - x0) * k, y0 + (y1 - y0) * s] as P; });
 
@@ -114,15 +116,17 @@ function fluff(pts: P[], step = 26): string {
   return `M${f(marks[0][0])} ${f(marks[0][1])}` + marks.map((_, i) => { const q = marks[(i + 1) % count]; return `A${r} ${r} 0 0 ${sweep} ${f(q[0])} ${f(q[1])}`; }).join("") + "Z";
 }
 
-export function geometry(form: Form, corners: Corners = "curved", fluffy = false): Geometry {
+export function geometry(form: Form, corners: Corners = "curved", fluffy = false, eyeCorners: Corners = "sharp"): Geometry {
   const sharp = corners === "sharp";
   if (form === "classic" && !sharp && !fluffy) return { top: TOP_BAR, bottom: BOTTOM_BAR, full: FULL, window: WINDOW };
-  const key = `${form}:${corners}:${fluffy}`;
+  const key = `${form}:${corners}:${fluffy}:${eyeCorners}`;
   const hit = cache.get(key);
   if (hit) return hit;
   const outer = mirrorX(HALF[form]);
   const inner = under(outer, T, sharp);
-  const bend = sharp ? 0 : 12, side = sharp ? 0 : 28, wall = sharp ? 0 : 20;
+  const bend = sharp ? 0 : CURVED_RADIUS, side = sharp ? 0 : CURVED_SIDE, wall = sharp ? 0 : CURVED_WALL;
+  // rounded eyes round the eye window even when the body is cut sharp, so the cutouts stay round lenses
+  const wBend = eyeCorners === "curved" ? CURVED_RADIUS : bend, wWall = eyeCorners === "curved" ? CURVED_WALL : wall;
   const band = (o: P[], i: P[]) => fluffy ? fluff([...o, ...i.slice().reverse()]) : rounded([...o, ...i.slice().reverse()], (k) => (k === 0 || k === o.length - 1 || k === o.length || k === o.length * 2 - 1 ? 1 : bend));
   const fullPts = [...outer, ...flipY(outer).reverse()];
   const sides = new Set([0, outer.length - 1, outer.length, fullPts.length - 1]);
@@ -143,7 +147,7 @@ export function geometry(form: Form, corners: Corners = "curved", fluffy = false
     top: band(outer, inner),
     bottom: band(flipY(outer), flipY(inner)),
     full: fluffy ? fluff(fullPts) : rounded(fullPts, (k) => (sides.has(k) ? side : bend)),
-    window: fluffy ? fluff(winPts, 22) : rounded(winPts, (k) => (walls.has(k) ? wall : bend)),
+    window: fluffy ? fluff(winPts, 22) : rounded(winPts, (k) => (walls.has(k) ? wWall : wBend)),
   };
   cache.set(key, g);
   return g;
@@ -161,9 +165,10 @@ export const toAvatar = ([x, y]: P): P => [(x - L) * AVATAR_K + 8, (y - MY) * AV
  * the full silhouette, the two arches as separate pieces, or dual, the full shape with the eye
  * window as a hole (wound the other way, as its nonzero fill needs). The eyes sit where Astrid's do.
  */
-export function avatarDefinition(form: Form, corners: Corners, style: "arches" | "full" | "dual" = "full") {
+export function avatarDefinition(form: Form, corners: Corners, style: "arches" | "full" | "dual" = "full", eyeCorners: Corners = "sharp") {
   const k = AVATAR_K, sharp = corners === "sharp";
-  const bend = sharp ? 0 : 12 * k, side = sharp ? 0 : 28 * k, wall = sharp ? 0 : 20 * k;
+  const bend = sharp ? 0 : CURVED_RADIUS * k, side = sharp ? 0 : CURVED_SIDE * k, wall = sharp ? 0 : CURVED_WALL * k;
+  const wBend = eyeCorners === "curved" ? CURVED_RADIUS * k : bend, wWall = eyeCorners === "curved" ? CURVED_WALL * k : wall;
   const outer = mirrorX(HALF[form]);
   const full = [...outer, ...flipY(outer).reverse()];
   const sides = new Set([0, outer.length - 1, outer.length, full.length - 1]);
@@ -186,7 +191,7 @@ export function avatarDefinition(form: Form, corners: Corners, style: "arches" |
       const wTop: P[] = [[wl, yAt(wl)], ...inner.filter(([x]) => x > wl + 1 && x < wr - 1), [wr, yAt(wr)]];
       let win = [...wTop, ...flipY(wTop).reverse()];
       const walls = new Set([0, wTop.length - 1, wTop.length, win.length - 1]);
-      let radius = (j: number) => (walls.has(j) ? wall : bend);
+      let radius = (j: number) => (walls.has(j) ? wWall : wBend);
       if (Math.sign(area(win)) === Math.sign(area(full))) {
         const n = win.length, r0 = radius;
         win = win.slice().reverse();

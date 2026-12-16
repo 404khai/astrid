@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { mountAvatar, type AvatarOptions, type MountedAvatar } from "open-bot-avatar/dom";
 import { fluffy } from "open-bot-avatar/materials/fluffy";
 import { validateAvatar, type AvatarDefinition } from "open-bot-avatar";
-import { avatarDefinition, toAvatar, withStandIn, type Corners, type Form } from "./forms";
+import { avatarDefinition, CURVED_RADIUS, toAvatar, withStandIn, type Corners, type Form } from "./forms";
 import { ANIMATED, FACES, eyePath, faceAt, type Mood } from "./faces";
 import type { Shape } from "./Astrid";
 
@@ -83,7 +83,7 @@ function bounds(d: string): [number, number, number, number] {
   return [x0, y0, x1, y1];
 }
 
-function astridFur(mood: { current: Mood }, gaze: { current: number }, overlay: { current: boolean }): Material {
+function astridFur(mood: { current: Mood }, gaze: { current: number }, overlay: { current: boolean }, corner: { current: number }): Material {
   const start = performance.now();
   return {
     ...fluffy,
@@ -93,7 +93,7 @@ function astridFur(mood: { current: Mood }, gaze: { current: number }, overlay: 
       if (!look.eyes.length) return fluffy.render(shape, view, look, scale);
       const m = mood.current, t = (performance.now() - start) / 1000;
       const face = ANIMATED.has(m) ? faceAt(m, t) : FACES[m];
-      const paths = (["L", "R"] as const).map((side) => toFace(eyePath(side, face[side])));
+      const paths = (["L", "R"] as const).map((side) => toFace(eyePath(side, face[side], corner.current)));
       // keep the package's gaze, so the eyes still follow the pointer
       const gx = (look.eyes[0]?.dx ?? 0) * gaze.current, gy = (look.eyes[0]?.dy ?? 0) * gaze.current;
       if (overlay.current) {
@@ -106,9 +106,9 @@ function astridFur(mood: { current: Mood }, gaze: { current: number }, overlay: 
   };
 }
 
-interface Props { form: Form; corners: Corners; shape: Shape; color: string; eyes: string; mood: Mood; title: string }
+interface Props { form: Form; corners: Corners; eyeCorners: Corners; shape: Shape; color: string; eyes: string; mood: Mood; title: string }
 
-export function FurBot({ form, corners, shape, color, eyes, mood, title }: Props) {
+export function FurBot({ form, corners, eyeCorners, shape, color, eyes, mood, title }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const bot = useRef<MountedAvatar | null>(null);
   const live = useRef(mood);
@@ -116,12 +116,14 @@ export function FurBot({ form, corners, shape, color, eyes, mood, title }: Props
   // the stand-in eyes in arches and dual are a third the size, so their gaze travels a third as far
   const gaze = useRef(1);
   const overlay = useRef(false);
-  const material = useMemo(() => astridFur(live, gaze, overlay), []);
+  const corner = useRef(0);
+  corner.current = eyeCorners === "curved" ? CURVED_RADIUS : 0;
+  const material = useMemo(() => astridFur(live, gaze, overlay, corner), []);
   // a few curved forms have no arch thick enough for even the stand-in eyes: those fall back to the full body
   const [definition, body] = useMemo(() => {
-    const d = withStandIn(avatarDefinition(form, corners, shape), (x) => validateAvatar(x).ok);
-    return validateAvatar(d).ok ? [d, shape] : [avatarDefinition(form, corners, "full"), "full" as Shape];
-  }, [form, corners, shape]) as [AvatarDefinition, Shape];
+    const d = withStandIn(avatarDefinition(form, corners, shape, eyeCorners), (x) => validateAvatar(x).ok);
+    return validateAvatar(d).ok ? [d, shape] : [avatarDefinition(form, corners, "full", eyeCorners), "full" as Shape];
+  }, [form, corners, shape, eyeCorners]) as [AvatarDefinition, Shape];
   gaze.current = body === "full" ? 1 : 3;
   overlay.current = body !== "full";
   const options: Partial<AvatarOptions> = { definition, color, eyeColor: eyes, ...poseFor(mood), label: title };
@@ -130,7 +132,8 @@ export function FurBot({ form, corners, shape, color, eyes, mood, title }: Props
     bot.current = mountAvatar(host.current!, { ...options, definition, material, followPointer: true, depth: 8 } as AvatarOptions);
     return () => { bot.current?.destroy(); bot.current = null; };
   }, []);
-  useEffect(() => { bot.current?.update(options); }, [form, corners, shape, color, eyes, mood, title]);
+  // eyeCorners rebuilds the definition (the dual window), so it has to reach the mounted avatar too
+  useEffect(() => { bot.current?.update(options); }, [form, corners, shape, eyeCorners, color, eyes, mood, title]);
 
   return <div ref={host} className="furbot" />;
 }

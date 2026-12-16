@@ -1,7 +1,8 @@
 import { useEffect, useId, useRef } from "react";
+import { SiteMark } from "./SiteMark";
 import "./astrid-logo.css";
 
-/** The original Astrid mark, with independently animated eyes. */
+/** The Astrid mark. With an agent-state `expression` it draws the state's eyes; otherwise it is the logo. */
 /** Eye expressions for agent states; omit for the original mark. */
 export type EyeExpression =
   | "working"
@@ -35,6 +36,21 @@ export function AstridLogo({
   animated?: boolean;
   tracking?: boolean;
   expression?: EyeExpression;
+}) {
+  // a state shows its own eyes; anywhere else this is the site's logo, so draw the mark itself
+  if (!expression) return <SiteMark tracking={tracking} animated={animated} />;
+  return <StateMark animated={animated} tracking={tracking} expression={expression} />;
+}
+
+/** The state artwork: the mark re-cut for an agent state, with that state's eye motion. */
+function StateMark({
+  animated = false,
+  tracking = false,
+  expression,
+}: {
+  animated?: boolean;
+  tracking?: boolean;
+  expression: EyeExpression;
 }) {
   const id = useId();
   const logo = useRef<SVGSVGElement>(null);

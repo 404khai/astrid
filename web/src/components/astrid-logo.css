@@ -174,3 +174,41 @@
     animation-fill-mode: forwards;
   }
 }
+
+/* The logo mark's idle glance, in the mark's own 512 box: up, left, right, then home again over 9s.
+ * It plays only while the pointer is away; a tracked gaze clears the class and takes over. */
+@keyframes mark-glance {
+  0%,
+  8%,
+  62%,
+  100% {
+    translate: 0 0;
+  }
+  14%,
+  24% {
+    translate: 0 -13px;
+  }
+  30%,
+  40% {
+    translate: -16px 0;
+  }
+  46%,
+  56% {
+    translate: 16px 0;
+  }
+}
+.site-mark .astrid-eyes.glance {
+  animation: mark-glance 9s ease-in-out infinite;
+}
+/* the mark's own blink lives in studio/mark.css; keep both runs when the eyes do both */
+.astrid.blinks.site-mark .astrid-eyes.glance {
+  animation:
+    mark-blink 5.5s infinite,
+    mark-glance 9s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .site-mark .astrid-eyes.glance,
+  .astrid.blinks.site-mark .astrid-eyes.glance {
+    animation: none;
+  }
+}
