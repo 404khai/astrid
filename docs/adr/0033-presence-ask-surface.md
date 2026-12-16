@@ -45,3 +45,196 @@ Status: **Accepted 2026-11-13.** The maintainer asked to "do this gmail stuff on
 - **Building.** The ask UI must be built with Node before use.
 - **Debugging.** `ASTRID_ASK_SNAPSHOT=/path.png` saves the panel's own web
   content (never the screen) for headless checks.
+
+## Amendment 2026-12-16: liquid glass, the AstroNaut face, no orbs (agent's call pending maintainer review)
+
+The maintainer asked for the presence to be redefined around him: "the floating
+input becomes liquid glass … the avatar is an AstroNaut" (docs › AstroNauts),
+then "let's try to do black to glass, see droppy on my mac and the new
+macOS 27/26 finder", "drop the thinking orbs, use the moods", and "the
+generated ui, along with everything below it, doesn't look visually balanced".
+This amendment records the calls made against that brief. Presentation and
+assets only: no model routing, permissions, capture, input injection, mail,
+calendar or runtime protocol changes.
+
+- **The input is real macOS glass, not a CSS imitation.** A WKWebView cannot
+  sample the desktop behind its panel, so `AskPanel` puts an
+  `NSGlassEffectView` (Liquid Glass, macOS 26+) *under* the web view and the
+  page paints only its light: a specular rim, a top catch-light, a soft bottom
+  shadow, a highlight that follows the pointer, and a smoked tint that keeps
+  white ink legible on any wallpaper. Before macOS 26 an `NSVisualEffectView`
+  (behind-window blur) stands in. The page reports where its glass is; the host
+  places the lens; the web view stays on top, so focus, typing, caret and
+  every key path are untouched. Nothing samples the screen.
+  - **Style.** `.regular` with a dark tint, never `.clear`: clear glass lenses
+    the panel's own text and the pill's mark (seen in testing as a doubled
+    ghost) and has no dimming of its own. The tint is what makes white ink hold
+    over a light wallpaper.
+  - **Why the web layer still paints light.** The lens is a plain glass pane;
+    the page's rim, sheen and pointer highlight are what make it read as a
+    liquid membrane rather than a grey rectangle.
+  - **Every surface, one material.** The input pill, the status/answer card,
+    the approval panel, a nudge and the operator bubble use the same material,
+    smoked enough for dense text. A panel that sits *on* glass (the approval
+    block, source badges, ghost buttons, the calendar card) is a faint white
+    film plus a hairline — never a second translucent surface, and never a
+    near-black fill with a grey border.
+  - **Fallbacks.** In a plain browser (no host to reply) the stylesheet keeps a
+    full tinted glass of its own. `prefers-reduced-transparency` makes every
+    surface solid, `prefers-contrast: more` adds a defined border, and Reduce
+    Motion removes the pointer highlight's transition — the glass itself stays.
+- **Additive page ↔ host message `glass`.** `{type:"glass", on, panes:[{x, y,
+  width, height, radius}]}`: pane rects in page points, sent on layout change
+  only (a rAF-coalesced ResizeObserver + MutationObserver), never per frame, so
+  typing and panel resizes keep their latency. The host answers
+  `{type:"glass", native:true}` once its lens is up so the page can let its own
+  tint go. An older page or host that ignores it degrades to the CSS glass. Not
+  a presence-protocol (v1) field: `astrid presence-ask` is unchanged.
+- **The face is an AstroNaut.** `web/src/presence/astronaut.mark.json` is one
+  `astrid/mark@1` object (dual, classic, curved, `4459F9/1A32EC` arches,
+  `121212` window, `00F7D5` eyes) drawn by the studio's own renderer
+  (`web/src/studio/Astrid.tsx`), so the presence and the docs cannot drift. The
+  file is resolved at build time (`import.meta.glob`): delete it and the
+  presence falls back to the original logo instead of failing to build.
+  - **States are moods.** The runtime's states map to the mark system's moods —
+    `working → orbiting`, `searching → searching`, `weaving → syncing`,
+    `composing → calculating`, `listening → hearing`, an approval →
+    `waiting`, a failure → `error`, and an answer landing as one `happy` beat
+    (1.8 s) before settling back to `idle`. At rest she is `idle`: blinking,
+    drifting, and her eyes following the system cursor the host already
+    replays into the page.
+  - **No thinking orbs in the presence.** `ThinkingOrb` is gone from
+    `web/src/presence`; the mark *is* the progress. (`thinking-orbs` stays a
+    dependency: the canvas, docs and changelog still use it.)
+- **One axis.** A single gutter (`--gutter`, 18 px) runs through the status
+  row, the ask line, the cards and the input row, and a status header reads as
+  one centred group (mark + label) instead of a floating mark beside
+  left-aligned text.
+- **Debug hook.** `ASTRID_ASK_PREVIEW="text"` (or `"ask:text"`) opens the
+  surface with that text for screenshots on a machine where nothing can click
+  for it, next to the existing `ASTRID_SAY` and `ASTRID_ASK_SNAPSHOT`. It is
+  not reachable in normal use and starts no runtime of its own.
+- **Not done.** Real refraction of the *panel's own* content (the lens is a
+  backdrop effect, so panes never warp each other), a glass canvas panel
+  (still flat, out of this slice), video or hover states beyond the pointer
+  highlight, and any morph from the collapsed mark into the pill.
+
+### Amendment 2026-12-16 (second): the presence lives at the top, in two tiers
+
+Khai: "Astrid should always be, like, at the top of my screen, and then it will
+be like the Astrid avatar, and then the generated UI comes under it, in like the
+black-to-glass box component … like this Skydive." Two references: a soft mark
+with a short glass state pill under it, and, further down, a separate capsule
+holding what was said.
+
+- **Anchored at the top centre.** The panel's anchor is the top of the visible
+  frame (under the menu bar / notch), horizontally centred; the panel grows
+  *downward* as content arrives, so the avatar never jumps. Dragging still moves
+  Astrid, from the avatar or the state pill.
+- **Two tiers on one axis, each hugging its content.**
+  - *Tier one* is the avatar and, directly under it, a state pill: the input
+    field while you can type (a small capsule when shut, the full field when
+    open), or the run's word and a stop control while she works.
+  - *Tier two* is a separate capsule with real air above it
+    (`--pr-substance`), a level denser than the state pill, holding the
+    substance: the ask, an approval, an error, the answer or a brief. It is a
+    weight of the same glass, never a black fill.
+- **The field stays in tier one.** Khai allowed moving it into tier two while a
+  conversation is active; it stays put because the caret's home should not move
+  between typing and reading — while she runs, the same pill becomes the state
+  with a stop control, so the position never changes hands.
+- **The status row is gone.** The mark no longer repeats inside a card: the
+  avatar above *is* the state (its mood), and the pill says the word.
+- **One gutter** now follows the capsule's padding (`--gutter`, 18 px) through
+  the field, the substance and the buttons.
+- Nudges hang under tier two, on the same axis, and are glass panes too, so a
+  bubble raised while the capsule is shut still gets the host's lens.
+
+### Amendment 2026-12-16 (third): one avatar, the ramp, no stacked seams
+
+Khai: "the floating avatar should still be the one speaking with the voice ring,
+why 2 avatars?", "on launch: the avatar, and under it a liquid-glass capsule that
+simply reads Ask Astrid. Clicking that capsule turns it into the text field", and
+"the surface is opaque black at the top and fades into translucent glass toward
+the bottom … not a black rectangle with a blur under it".
+
+- **Exactly one AstroNaut.** The mark is drawn once, floating above the stack; it
+  is also the figure that listens and speaks, and the voice ring wraps *it*
+  (`--pr-ring`, 116 px, absolutely centred so the stack never moves). No mark
+  inside the field, the state pill or any card.
+- **Launch, then ask.** Shut, the capsule is a single liquid-glass object
+  reading "Ask Astrid"; pressing it (or the avatar) swaps its content for the
+  text field — the same capsule, same place, no second object and no jump.
+- **"Black to glass" is a ramp, not a box.** Each surface's background is a
+  vertical gradient — a solid slab at the top, opening to the wallpaper at the
+  bottom over the host's lens (`--glass-ramp`, `--glass-ramp-body`, and their
+  `-native` variants that let more glass through). One continuous material: the
+  top reads as ink, the bottom as glass.
+- **No stacked seams.** The field inside the capsule paints no surface of its
+  own (only the goo's faint field film); a panel that sits *on* a capsule is one
+  white film plus one hairline; the specular rim is a single inset line. Where
+  two translucent layers used to multiply along an edge, one of them was
+  dropped.
+
+### Amendment 2026-12-16 (fourth): width discipline, the red stop, a playful brief
+
+Khai on the brief render: "the stack is ragged (the ask capsule is wider than the
+brief card beneath it, and there is a visible squared ghost behind the capsule's
+right edge bleeding over the card top), and the brief reads corporate — mono
+kickers, one bold headline, everything else the same weight"; "the input capsule's
+width grows as he types"; "reds that curve into warm pinks"; and "numbering and
+brief can be gradient text (colors of the voice ring) do it tastefully right, even
+playful … gorditas, freckle face, chewy".
+
+- **Material: plain liquid glass, one layer (supersedes the ramp-everywhere
+  instruction above).** Khai: "use plain liquid glass for the UI … the ramp is
+  causing the layered overlaps he keeps seeing, so strip it from every surface:
+  one material, one layer, one tint, one rim — no gradient-over-lens, no white
+  film over a ramp, no double translucency anywhere." So: `--glass` is the one
+  smoked tint, `--glass-blur` the one lens (`blur(20px) saturate(150%)
+  brightness(0.62)`), one inset top highlight, one inset hairline. Over the
+  host's real lens the page adds only `--glass-native` (a 20 % tint) and no
+  second blur — the lens the host lays down is the only one. The state pill and
+  the substance capsule are *the same glass at the same opacity*; the field,
+  nudges and the operator bubble use it too.
+- **Black to glass survives in exactly one place: the shut invitation.** The
+  "Ask Astrid" capsule is the object Khai named ("the black to glass box") and
+  the one surface that is empty with a single word on it, so the solid slab at
+  the top that opens to the glass at the bottom reads as depth rather than as a
+  second layer — the host's lens shows *through* the ramp's lower stops rather
+  than sitting under a separate box. Every other surface is plain glass.
+- **One width, one gutter.** `--stack-w` (404 px) is the stack's width; the
+  substance capsule sits on it and nothing above it may be wider. Shut, the
+  capsule hugs its word (`width: fit-content`), at the THINKING pill's
+  size rather than a fixed 268 px.
+- **The open capsule *is* the field.** The field fills the capsule edge to edge
+  and the goo paints the same rounded shape on top, so there is no rectangle of
+  capsule left over beside a narrower pill — that leftover frame was the squared
+  ghost Khai saw behind the pill's right edge. The send control sits in the slot
+  the mic vacates (absolutely positioned at the field's right end) instead of
+  taking layout width, so the field can be the whole capsule.
+- **The field grows with the line you type.** `.pr-measure` mirrors the text in
+  the field's own type off-flow; the capsule's width is
+  `clamp(300px, mirror + 80px, --stack-w)` — 80 px covering both insets and the
+  caret's slack — with a 220 ms `cubic-bezier(0.32, 0.72, 0, 1)` width
+  transition (none under Reduce Motion). Past the stack width the line scrolls
+  inside, with the send control clear of the caret. While the field is open the
+  page keeps the stack's width (`.pr-expanded`), so widening never resizes the
+  panel and never moves the avatar above it.
+- **Energy, not a warning.** The stop control is a token pair —
+  `--stop-from #E5443B` curving to `--stop-to #FF7C9B` (Google's AI-era reds) —
+  painted as a 140° gradient with a white glyph, an inset top highlight and a
+  warm drop shadow; its focus ring is white offset plus a warm halo so it reads
+  on glass over light and dark wallpaper alike.
+- **Three voices in the brief, one playful face.** `@fontsource/gorditas` (400,
+  the only weight loaded) is the display face, restricted to numerals and
+  one-word accents; `--spectrum` samples the voice ring's own stop table and is
+  painted as gradient text on the update numerals and the section kickers only;
+  the headline stays Space Grotesk 500 tight; body copy stays Space Grotesk 400
+  with generous leading; labels stay IBM Plex Mono. The eyebrow's accent blue was
+  dropped for `--muted` so the spectrum owns the colour in the card.
+- **A check you can read as a check.** The to-do affordance is an 18 px squircle
+  holding a faint tick that lands, fills and loses its strike-through when the
+  row is done, instead of an empty radio ring.
+- Gradient text is only ever on short, large-enough runs (15–17 px display);
+  if it ever reads muddy at a smaller size the fallback is one solid warm tone.

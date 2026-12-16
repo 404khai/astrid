@@ -4,30 +4,32 @@ import { createRoot } from "react-dom/client";
 import "@fontsource/space-grotesk/latin-400.css";
 import "@fontsource/space-grotesk/latin-500.css";
 import "@fontsource/ibm-plex-mono/latin-400.css";
+import "@fontsource/gorditas/latin-400.css";
 import { Liquid } from "liquid-gooey";
-import { ThinkingOrb } from "thinking-orbs";
-import type { OrbState } from "thinking-orbs";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { ArrowUp02Icon, AudioWave01Icon, Mail01Icon, StopIcon, VolumeHighIcon } from "@hugeicons/core-free-icons";
 import { VoiceRing, useMicrophone } from "voice-ring";
-import { AstridLogo, type EyeExpression } from "../components/AstridLogo";
+import type { Mood } from "../studio/faces";
+import { AstroNaut } from "./AstroNaut";
 import { listen, native, send, type Brief, type Incoming } from "./bridge";
+import { useLens } from "./glass";
 import "./presence.css";
 
-/** Runtime states → the docs' agent states (thinking orb + eye expression). */
-const looks: Record<string, { orb: OrbState; eyes: EyeExpression }> = {
-  working: { orb: "working", eyes: "working" },
-  searching: { orb: "searching", eyes: "searching" },
-  weaving: { orb: "weaving", eyes: "weaving" },
-  composing: { orb: "composing", eyes: "composing" },
-  listening: { orb: "listening", eyes: "listening" },
-  idle: { orb: "breathing", eyes: "idle" },
+/** Runtime states → the AstroNaut's mood: Astrid's face *is* the agent state
+ * (docs › AstroNauts). Working orbits, searching searches, reading syncs, writing
+ * calculates, listening hears. The mood animation is the mark system's own. */
+const moods: Record<string, Mood> = {
+  working: "orbiting",
+  searching: "searching",
+  weaving: "syncing",
+  composing: "calculating",
+  listening: "hearing",
+  idle: "idle",
 };
 
-/** How the operator's voice ring moves for each agent state, after the
- * thinking orbs: quick and turning while working, a fast sweep while
- * searching, slow and settled while weaving or composing, near still while
- * it waits on you. */
+/** How the operator's voice ring moves for each agent state, after its mood:
+ * quick and turning while working, a fast sweep while searching, slow and
+ * settled while weaving or composing, near still while it waits on you. */
 const ringMotion: Record<string, { calm: number; idle: number; spin: number }> = {
   working: { calm: 0.9, idle: 0.2, spin: 60 },
   searching: { calm: 0.7, idle: 0.15, spin: 140 },
@@ -36,6 +38,16 @@ const ringMotion: Record<string, { calm: number; idle: number; spin: number }> =
   listening: { calm: 0.25, idle: 0.12, spin: 8 },
   idle: { calm: 0.3, idle: 0.1, spin: 12 },
 };
+
+/** The liquid membrane's light (ADR 0033 amendment): a soft specular line along
+ * the top edge, a dark lip under it, and one ambient shadow so the glass floats
+ * over the desktop. The crisp rim arc is painted by presence.css on the pill. */
+const glassRim = [
+  "inset 0 1px 1.5px rgba(255,255,255,0.24)",
+  "inset 0 14px 22px -20px rgba(255,255,255,0.45)",
+  "inset 0 -12px 20px -16px rgba(0,0,0,0.3)",
+  "0 22px 40px -22px rgba(0,0,0,0.45)",
+].join(", ");
 
 /** Asks the host to read text aloud, showing Astrid as speaking straight
  * away so voice mode doesn't reopen the mic before her voice starts. */
@@ -126,6 +138,8 @@ function App() {
   const [canvasOpen, setCanvasOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
+  // "native": the host put real macOS glass under the surfaces (ADR 0033 amendment).
+  const [lens, setLens] = useState<"css" | "native">("css");
   const askRef = useRef<string | null>(null);
   const [speaking, setSpeaking] = useState(false);
   const speakerAnalyser = useRef(new HostAnalyser());
@@ -188,13 +202,24 @@ function App() {
           const next = { ask: askRef.current ?? "", text: m.text, brief: m.brief };
           // A drawing is its own answer: the canvas shows it, the panel stays
           // out of the way and only speaks the short reply.
-          if (!m.canvas) setAnswer(next);
-          else setAnswer(null);
+          if (!m.canvas) {
+            setAnswer(next);
+            setBeat("happy");
+          } else setAnswer(null);
           if (askedByVoice.current) speak(spoken(next));
           break;
         }
         case "canvas-open":
           setCanvasOpen(m.on);
+          break;
+        case "glass":
+          setLens(m.native ? "native" : "css");
+          break;
+        case "preview":
+          // Debug (ASTRID_ASK_PREVIEW): show the surface as if it had been opened.
+          setOpen(true);
+          setText(m.text);
+          if (m.ask && m.text.trim()) submitRef.current(m.text);
           break;
         case "operator-card": {
           setOpCard({ id: m.id, text: m.text, step: m.step, total: m.total, buttons: m.buttons });
@@ -311,6 +336,11 @@ function App() {
     return () => observer.disconnect();
   }, []);
 
+  // The glass under the input: the host's real lens where it has one, the
+  // stylesheet's own glass everywhere else.
+  // A nudge can be up while the capsule is shut: its pane needs glass too.
+  useLens(root, open || nudge !== null);
+
   speakingHint = setSpeaking;
   const speakingRef = useRef(speaking);
   speakingRef.current = speaking;
@@ -377,6 +407,29 @@ function App() {
   const submitRef = useRef(submit);
   submitRef.current = submit;
 
+  // The field is a capsule that grows with the line you are typing: measured
+  // against a hidden mirror of the same text in the same face, clamped between
+  // a small pill and the stack's width (Khai's detail pass). The panel is
+  // already at full width while open, so this moves nothing above it.
+  const mirror = useRef<HTMLSpanElement>(null);
+  const [line, setLine] = useState(0);
+  useLayoutEffect(() => {
+    const el = mirror.current;
+    if (!el) return;
+    setLine(Math.ceil(el.getBoundingClientRect().width));
+  }, [text, open]);
+  // A web font can land after the first measure; take the width again once it
+  // has, so a line already typed is never measured in the fallback face.
+  useEffect(() => {
+    let live = true;
+    document.fonts?.ready.then(() => {
+      if (live && mirror.current) setLine(Math.ceil(mirror.current.getBoundingClientRect().width));
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
+
   const decide = (approve: boolean) => {
     if (!approval) return;
     send({ type: "approve", id: approval.id, approve });
@@ -384,8 +437,15 @@ function App() {
   };
 
   // While an approval is open, Astrid is visibly waiting on you, whatever
-  // late runtime states arrive.
-  const look = approval ? looks.listening : looks[state.state] ?? looks.idle;
+  // late runtime states arrive. An answer lands as one happy beat, then she
+  // settles back — a beat, not a loop.
+  const [beat, setBeat] = useState<Mood | null>(null);
+  useEffect(() => {
+    if (!beat) return;
+    const done = setTimeout(() => setBeat(null), 1800);
+    return () => clearTimeout(done);
+  }, [beat]);
+  const mood: Mood = beat ?? (error || voice.error ? "error" : approval ? "waiting" : (moods[state.state] ?? "idle"));
   const label = approval ? "Waiting for you" : state.label;
   const busy = asking !== null;
 
@@ -421,7 +481,7 @@ function App() {
     // bubble appears only when Astrid has something to ask.
     const ring = speaking ? "speaking" : voice.listening ? "listening" : opCard ? "idle" : "processing";
     const motion = opCard ? ringMotion.listening : (ringMotion[state.state] ?? ringMotion.idle);
-    const eyes: EyeExpression = speaking ? "composing" : voice.listening ? "listening" : opCard ? "listening" : look.eyes;
+    const markMood: Mood = speaking ? "voice" : voice.listening ? "hearing" : opCard ? "waiting" : mood;
     return (
       <div className="pr-root pr-operator" ref={root}>
         <div className="pr-op-body" aria-hidden="true">
@@ -437,11 +497,11 @@ function App() {
             gradientSpin={motion.spin}
           />
           <span className="pr-op-mark">
-            <AstridLogo expression={eyes} />
+            <AstroNaut mood={markMood} size={46} />
           </span>
         </div>
         {opCard && (
-          <div className="pr-op-box" aria-live="polite">
+          <div className="pr-op-box" aria-live="polite" data-glass-pane>
             <p className="pr-op-text">{opCard.text}</p>
             <div className="pr-op-actions">
               {opCard.buttons.map((b, i) => (
@@ -467,39 +527,6 @@ function App() {
     if (choice !== "yes") setNudge(null);
   };
 
-  if (!open) {
-    return (
-      <div className={`pr-root pr-collapsed${nudge ? " pr-nudging" : ""}`} ref={root}>
-        {nudge && (
-          <div className="pr-nudge" role="status" aria-live="polite">
-            <p>{nudge.text}</p>
-            <div className="pr-op-actions">
-              {nudge.buttons.map((b) => (
-                <button
-                  key={b.id}
-                  type="button"
-                  className={b.id === "yes" ? "pr-btn" : "pr-btn pr-btn-ghost"}
-                  onClick={() => answerNudge(nudge, b.id)}
-                >
-                  {b.label}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-        <button
-          type="button"
-          className="pr-mark"
-          aria-label="Ask Astrid (drag to move)"
-          onPointerDown={drag.onPointerDown}
-          onClick={drag.click(() => setOpen(true))}
-        >
-          <AstridLogo animated tracking />
-        </button>
-      </div>
-    );
-  }
-
   if (mode === "voice") {
     const ring = voice.listening ? "listening" : speaking ? "speaking" : busy ? "processing" : "idle";
     const caption = voice.listening
@@ -514,9 +541,9 @@ function App() {
     return (
       <div className="pr-root pr-voice" ref={root}>
         {(approval || error || question || calendarEvent || (answer && !canvasOpen)) && (
-          <Liquid blur={8} contrast={20} fill="#151515" shadow="inset 0 0 0 1px #2a2a2a">
+          <Liquid blur={8} contrast={20} fill="var(--glass-fill)" shadow={glassRim}>
             <Liquid.Item transition="smooth">
-              <div className="pr-card" aria-live="polite">
+              <div className="pr-card" data-glass-pane aria-live="polite">
                 {question}
                 {calendarEvent && !busy && <EventCard event={calendarEvent} />}
                 {approval && <ApprovalCard approval={approval} onDecide={decide} />}
@@ -538,7 +565,7 @@ function App() {
             stream={ring === "listening" ? voice.stream : null}
             analyser={ring === "speaking" ? speakerAnalyser.current : voice.analyser.current}
             reduced={reduced}
-            eyes={ring === "processing" ? look.eyes : undefined}
+            mood={ring === "processing" ? mood : undefined}
             onMark={drag.click(leaveVoice)}
           />
           <p className="pr-voice-caption" aria-live="polite">
@@ -549,107 +576,164 @@ function App() {
     );
   }
 
+  // Two tiers on one axis (ADR 0033 amendment, after Khai's Skydive references):
+  // under the avatar a state pill that hugs its content — the input while you
+  // can type, the run's state and a stop control while she works — and, with
+  // real air below it, a separate glass capsule for the substance: the ask, an
+  // approval, an error, the answer or a brief. Each tier is sized to its own
+  // content, and the avatar never moves while an answer grows underneath.
+  const substance =
+    busy || answer || error || voice.error || calendarEvent || approval || !!question;
   return (
-    <div className="pr-root" ref={root}>
-      {voice.listening && !busy ? (
-        <VoiceHalo state="listening" stream={voice.stream} analyser={voice.analyser.current} reduced={reduced} />
-      ) : speaking ? (
-        <VoiceHalo state="speaking" stream={null} analyser={speakerAnalyser.current} reduced={reduced} />
-      ) : null}
-      <Liquid blur={8} contrast={20} fill="#151515" shadow="inset 0 0 0 1px #2a2a2a">
-        {voice.error && !busy && (
-          <Liquid.Item transition="smooth">
-            <div className="pr-card">
-              <p className="pr-error">{voice.error}</p>
-            </div>
-          </Liquid.Item>
+    <div className={`pr-root${open ? " pr-expanded" : " pr-closed"}`} data-lens={lens} ref={root}>
+      {/* Measured only: the same text in the field's own type, off the flow, so
+          an empty field rests at the pill's minimum width. */}
+      <span className="pr-measure" ref={mirror} aria-hidden="true">
+        {text}
+      </span>
+      {/* The avatar is the anchor and the face: drag it to move Astrid, press it
+          to open or close the field. Her mood is the agent state — listening and
+          speaking are moods (`hearing`, `voice`), so the field's halo would only
+          be a second figure over a composition that already says it. */}
+      <div className="pr-avatar-wrap">
+        {/* The one avatar carries the voice ring: it is the same figure that
+            listens and speaks, never a second mark over the stack. */}
+        {(voice.listening || speaking) && (
+          <div className="pr-ring" aria-hidden="true">
+            <VoiceRing
+              size={116}
+              theme="dark"
+              state={voice.listening ? "listening" : "speaking"}
+              stream={voice.listening ? voice.stream : null}
+              analyser={(voice.listening ? voice.analyser.current : speakerAnalyser.current) as unknown as AnalyserNode}
+              paused={reduced}
+            />
+          </div>
         )}
-        {(busy || answer || error || calendarEvent) && !voice.listening && (!canvasOpen || approval || error) && (
-          <Liquid.Item transition="smooth">
-            <div className="pr-card" aria-live="polite">
-              {busy && (
-                <div className="pr-status pr-handle" onPointerDown={drag.onPointerDown}>
-                  <AstridLogo expression={look.eyes} />
-                  <ThinkingOrb state={look.orb} size={20} theme="dark" paused={reduced} />
-                  <span>{label}</span>
-                </div>
-              )}
-              {busy && <p className="pr-ask">“{asking}”</p>}
-              {question}
-              {calendarEvent && !busy && <EventCard event={calendarEvent} />}
-              {approval && <ApprovalCard approval={approval} onDecide={decide} />}
-              {error && !busy && <p className="pr-error">{error}</p>}
-              {answer && !busy && !canvasOpen && (
-                <AnswerView
-                  answer={answer}
-                  speaking={speaking}
-                  onSpeak={() => (speaking ? send({ type: "speak-stop" }) : speak(spoken(answer)))}
-                />
-              )}
-            </div>
-          </Liquid.Item>
-        )}
-        <div className="pr-input-row">
-          <Liquid.Item transition="bouncy">
-            <form
-              className="pr-input"
-              onSubmit={(e) => {
-                e.preventDefault();
-                submit();
-              }}
-            >
-              <button
-                type="button"
-                className="pr-input-mark"
-                aria-label="Close (drag to move)"
-                onPointerDown={drag.onPointerDown}
-                onClick={drag.click(() => setOpen(false))}
-              >
-                {busy ? <AstridLogo expression={look.eyes} /> : <AstridLogo animated tracking />}
-              </button>
-              <input
-                ref={input}
-                value={text}
-                disabled={busy}
-                placeholder={busy ? "Astrid is on it…" : voice.listening ? "Listening…" : "Ask anything, or tell me what to do on screen…"}
-                onChange={(e) => {
-                  setText(e.target.value);
-                  if (!e.target.value.trim()) dictated.current = false;
-                }}
-                aria-label="Ask Astrid"
-              />
-              {!busy && (!text.trim() || voice.listening) && (
-                <button
-                  type="button"
-                  className={`pr-mic${voice.listening ? " pr-mic-on" : ""}`}
-                  aria-label="Talk with Astrid (voice mode)"
-                  title="Voice mode · hold ⌥Space for a quick question"
-                  onClick={enterVoice}
-                >
-                  <HugeiconsIcon icon={AudioWave01Icon} size={18} strokeWidth={2} />
-                </button>
-              )}
-            </form>
-          </Liquid.Item>
-          {/* The send button lives behind the input's right edge and springs out
-              through the goo as soon as there is something to send. */}
-          <Liquid.Item
-            transition="bouncy"
-            x={text.trim() && !busy && !voice.listening ? 0 : -(44 + 24)}
-            scale={text.trim() && !busy && !voice.listening ? 1 : 0.3}
-          >
+        <button
+          type="button"
+          className="pr-avatar"
+        aria-label={open ? "Close (drag to move)" : "Ask Astrid (drag to move)"}
+        onPointerDown={drag.onPointerDown}
+        onClick={drag.click(() => setOpen(!open))}
+      >
+          <AstroNaut mood={mood} size={56} tracking={!open && !busy} />
+        </button>
+      </div>
+      <div
+        className={`pr-capsule${busy ? " pr-capsule-state" : ""}${open && !busy ? " pr-capsule-field" : ""}`}
+        style={open && !busy ? { ["--line-w" as string]: `${line}px` } : undefined}
+        data-glass-pane
+      >
+        {busy ? (
+          <div className="pr-state pr-handle" onPointerDown={drag.onPointerDown} aria-live="polite">
+            <span>{label}</span>
             <button
               type="button"
-              className={`pr-send${text.trim() && !busy && !voice.listening ? "" : " pr-send-hidden"}`}
-              aria-label="Send"
-              onClick={() => submit()}
-              tabIndex={text.trim() && !busy && !voice.listening ? 0 : -1}
+              className="pr-stop"
+              aria-label="Stop Astrid"
+              title="Stop · Esc"
+              onClick={() => send({ type: "cancel" })}
             >
-              <HugeiconsIcon icon={ArrowUp02Icon} size={20} strokeWidth={2} />
+              <HugeiconsIcon icon={StopIcon} size={14} strokeWidth={2} />
             </button>
-          </Liquid.Item>
+          </div>
+        ) : !open ? (
+          <button type="button" className="pr-open" onClick={() => setOpen(true)}>
+            Ask Astrid
+          </button>
+        ) : (
+          <Liquid blur={8} contrast={20} fill="var(--glass-field)" shadow={glassRim}>
+            <div className="pr-input-row">
+              <Liquid.Item transition="bouncy">
+                <form
+                  className="pr-input"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    submit();
+                  }}
+                >
+                  <input
+                    ref={input}
+                    value={text}
+                    placeholder={voice.listening ? "Listening…" : "Ask or tell me what to do…"}
+                    onChange={(e) => {
+                      setText(e.target.value);
+                      if (!e.target.value.trim()) dictated.current = false;
+                    }}
+                    onFocus={() => !open && setOpen(true)}
+                    aria-label="Ask Astrid"
+                  />
+                  {(!text.trim() || voice.listening) && (
+                    <button
+                      type="button"
+                      className={`pr-mic${voice.listening ? " pr-mic-on" : ""}`}
+                      aria-label="Talk with Astrid (voice mode)"
+                      title="Voice mode · hold ⌥Space for a quick question"
+                      onClick={enterVoice}
+                    >
+                      <HugeiconsIcon icon={AudioWave01Icon} size={18} strokeWidth={2} />
+                    </button>
+                  )}
+                </form>
+              </Liquid.Item>
+              {/* The send button springs out of the field's edge through the goo
+                  as soon as there is something to send. */}
+              <Liquid.Item
+                transition="bouncy"
+                x={text.trim() && !voice.listening ? 0 : -(44 + 24)}
+                scale={text.trim() && !voice.listening ? 1 : 0.3}
+              >
+                <button
+                  type="button"
+                  className={`pr-send${text.trim() && !voice.listening ? "" : " pr-send-hidden"}`}
+                  aria-label="Send"
+                  onClick={() => submit()}
+                  tabIndex={text.trim() && !voice.listening ? 0 : -1}
+                >
+                  <HugeiconsIcon icon={ArrowUp02Icon} size={20} strokeWidth={2} />
+                </button>
+              </Liquid.Item>
+            </div>
+          </Liquid>
+        )}
+      </div>
+      {substance && (
+        <div className="pr-substance" data-glass-pane>
+          <div className="pr-card" aria-live="polite">
+            {busy && <p className="pr-ask">“{asking}”</p>}
+            {question}
+            {approval && <ApprovalCard approval={approval} onDecide={decide} />}
+            {calendarEvent && !busy && <EventCard event={calendarEvent} />}
+            {error && <p className="pr-error">{error}</p>}
+            {voice.error && !busy && <p className="pr-error">{voice.error}</p>}
+            {answer && !busy && !canvasOpen && (
+              <AnswerView
+                answer={answer}
+                speaking={speaking}
+                onSpeak={() => (speaking ? send({ type: "speak-stop" }) : speak(spoken(answer)))}
+              />
+            )}
+          </div>
         </div>
-      </Liquid>
+      )}
+      {nudge && (
+        <div className="pr-nudge" role="status" aria-live="polite" data-glass-pane>
+          <p>{nudge.text}</p>
+          <div className="pr-op-actions">
+            {nudge.buttons.map((b) => (
+              <button
+                key={b.id}
+                type="button"
+                className={b.id === "yes" ? "pr-btn" : "pr-btn pr-btn-ghost"}
+                onClick={() => answerNudge(nudge, b.id)}
+              >
+                {b.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -782,17 +866,17 @@ function VoiceHalo({
   stream,
   analyser,
   reduced,
-  eyes,
+  mood,
   onMark,
 }: {
   state: "listening" | "speaking" | "processing" | "idle";
   stream: MediaStream | null;
   analyser: HostAnalyser;
   reduced: boolean;
-  eyes?: EyeExpression;
+  mood?: Mood;
   onMark?: () => void;
 }) {
-  const expression = eyes ?? (state === "speaking" ? "composing" : state === "idle" ? "idle" : "listening");
+  const shown: Mood = mood ?? (state === "speaking" ? "voice" : state === "idle" ? "idle" : "hearing");
   return (
     <div className="pr-listen-ring" aria-hidden={!onMark}>
       <VoiceRing
@@ -805,11 +889,11 @@ function VoiceHalo({
       />
       {onMark ? (
         <button type="button" className="pr-listen-mark pr-listen-exit" aria-label="Leave voice mode" title="Back to typing" onClick={onMark}>
-          <AstridLogo expression={expression} />
+          <AstroNaut mood={shown} size={40} />
         </button>
       ) : (
         <span className="pr-listen-mark">
-          <AstridLogo expression={expression} />
+          <AstroNaut mood={shown} size={40} />
         </span>
       )}
     </div>
@@ -929,9 +1013,21 @@ function AnswerView({ answer, speaking, onSpeak }: { answer: Answer; speaking: b
                 <button
                   type="button"
                   className="pr-check"
+                  aria-pressed={done.has(i)}
                   aria-label={done.has(i) ? "Mark not done" : "Mark done"}
                   onClick={() => setDone((d) => new Set(d.has(i) ? [...d].filter((x) => x !== i) : [...d, i]))}
-                />
+                >
+                  <svg viewBox="0 0 12 12" aria-hidden="true">
+                    <path
+                      d="M2.4 6.3 4.8 8.7 9.6 3.5"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                </button>
                 <span>{t.text}</span>
                 {t.source != null && <SourceBadge id={t.source} source={sources.get(t.source)} />}
               </li>

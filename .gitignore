@@ -5,3 +5,6 @@
 
 # Generated desktop dependencies are not workspace source evidence.
 /apps/desktop/node_modules/
+
+# pnpm in a graft (graft-workspaces) writes its store here
+.pnpm-store/

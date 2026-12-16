@@ -3,12 +3,66 @@
 :root {
   --mono: "IBM Plex Mono", ui-monospace, monospace;
   --sans: "Space Grotesk", system-ui, sans-serif;
+  /* One playful face, one weight, for numerals and one-word accents only
+     (graft detail pass): the brief says it with a wink, the reading stays
+     Space Grotesk. */
+  --display: "Gorditas", var(--sans);
   --ink: #f4f4f4;
-  --muted: #9a9a9a;
-  --line: #2a2a2a;
+  --muted: #c9cad2;
   --accent: #6575ff;
   --button: #4459f9;
   --eye: #00f7d5;
+  /* Glass (ADR 0033 amendment). --glass-fill is the liquid membrane the goo
+     group paints under every card and the input; the pill's own tint is
+     --glass-tint here and nearly clear when the host lays real macOS glass
+     under it (AskPanel + glass.ts). The rim is the conic arc that catches
+     the light on the top-left and bottom-right of a glass edge. */
+  --glass-fill: rgba(13, 14, 18, 0.32);
+  --glass-tint: rgba(17, 18, 24, 0.55);
+  --glass-tint-native: rgba(13, 14, 20, 0.44);
+  /* ONE glass for every presence surface (Khai: "use plain liquid glass … one
+     material, one layer, one tint, one rim"). A smoked lens — plain glass over
+     the host's glass — and nothing stacks a second translucent layer on it. */
+  --glass: rgba(13, 14, 19, 0.5);
+  --glass-native: rgba(10, 11, 16, 0.62);
+  --glass-blur: blur(20px) saturate(150%) brightness(0.62);
+  /* "Black to glass" survives in exactly one place: the shut invitation, the
+     surface that is empty and carries a single word. See ADR 0033 (fourth
+     amendment, fifth entry). */
+  --glass-ramp: linear-gradient(180deg, #08080b 0%, #08080b 34%, rgba(9, 10, 14, 0.82) 66%, rgba(11, 12, 17, 0.46) 100%);
+  --glass-ramp-native: linear-gradient(180deg, #06060a 0%, #06060a 30%, rgba(7, 8, 12, 0.78) 62%, rgba(9, 10, 15, 0.3) 100%);
+  /* One gutter for the status row, the ask line, the cards and the input row:
+     everything in the column starts on the same axis. */
+  --gutter: 18px;
+  /* One width for the whole stack: the substance capsule sits on it, nothing
+     above it may be wider (Khai's detail pass). */
+  --stack-w: 404px;
+  /* The voice ring's spectrum (voice-ring's own stop table), sampled into one
+     token so the brief's numerals and kickers speak the same colours the ring
+     speaks while she thinks. Never on body copy. */
+  --spectrum: linear-gradient(96deg, #ffab72 0%, #ff7c9b 32%, #d47bff 62%, #7d95ff 100%);
+  /* Energy, not a warning (Google AI-era reds): a red that curves into a warm
+     pink on the stop control. */
+  --stop-from: #e5443b;
+  --stop-to: #ff7c9b;
+  /* A faint film for panels that sit *on* glass: a lightening, not a second
+     translucent surface. */
+  --glass-film: rgba(255, 255, 255, 0.06);
+  /* The input field's own film inside the capsule (the goo paints this). */
+  --glass-field: rgba(255, 255, 255, 0.05);
+  --glass-hairline: rgba(255, 255, 255, 0.1);
+  --line: rgba(255, 255, 255, 0.1);
+  --glass-rim: conic-gradient(
+    from 196deg,
+    rgba(255, 255, 255, 0.46) 0deg,
+    rgba(255, 255, 255, 0.16) 26deg,
+    rgba(255, 255, 255, 0.02) 70deg,
+    rgba(255, 255, 255, 0) 130deg,
+    rgba(255, 255, 255, 0) 210deg,
+    rgba(255, 255, 255, 0.06) 260deg,
+    rgba(255, 255, 255, 0.28) 308deg,
+    rgba(255, 255, 255, 0.46) 360deg
+  );
   color-scheme: dark;
 }
 html,
@@ -32,40 +86,60 @@ button {
 #root {
   display: inline-block;
 }
+/* One vertical composition (ADR 0033 amendment): the AstroNaut on top, the
+   glass capsule under her, both on the same axis, pinned to the top of the
+   screen by the host. The capsule hugs its content and grows downward. */
 .pr-root {
+  position: relative;
   display: inline-flex;
   flex-direction: column;
-  align-items: flex-end;
-  padding: 18px;
-  width: 440px;
+  align-items: center;
+  gap: 8px;
+  /* Room for the voice ring, which wraps the avatar without moving the stack. */
+  padding: 30px 14px 14px;
   box-sizing: border-box;
 }
-.pr-collapsed {
-  width: auto;
-  padding: 10px;
-}
-.pr-mark {
+.pr-avatar-wrap {
+  position: relative;
   display: grid;
   place-items: center;
-  width: 64px;
-  height: 56px;
-  animation: pr-bob 2.4s ease-in-out infinite;
-  filter: drop-shadow(0 2px 4px #0006);
+  width: 68px;
+  height: 58px;
 }
-.pr-mark,
-.pr-input-mark,
+.pr-ring {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 116px;
+  height: 116px;
+  margin: -58px 0 0 -58px;
+  pointer-events: none;
+}
+.pr-avatar {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 68px;
+  height: 58px;
+  cursor: grab;
+  touch-action: none;
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.35));
+  animation: pr-bob 2.4s ease-in-out infinite;
+}
+.pr-avatar:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 14px;
+}
 .pr-handle {
   cursor: grab;
   touch-action: none;
 }
-.pr-mark .astrid-logo {
-  width: 52px;
-  height: 42px;
-}
-.pr-mark:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-  border-radius: 12px;
+/* AstroNaut marks (docs › AstroNauts) carry their own size from the component. */
+.pr-root .astronaut,
+.pr-root .astronaut svg {
+  display: block;
 }
 @keyframes pr-bob {
   50% {
@@ -73,35 +147,242 @@ button {
   }
 }
 
-/* Input row: input pill + the send button that morphs out of it. */
-.pr-input-row {
-  display: flex;
-  align-items: center;
-  /* Wide enough that the goo bridge snaps once the send button settles. */
-  gap: 24px;
-  width: 100%;
-  margin-top: 10px;
+/* The capsule: the one "black to glass" box. It hugs whatever is inside it —
+   the invitation, the state pill, the field — so no surface is ever wider than
+   its own content and nothing paints outside the object it belongs to. */
+.pr-capsule {
+  position: relative;
+  width: fit-content;
+  max-width: var(--stack-w);
+  box-sizing: border-box;
+  border-radius: 26px;
+  background: var(--glass);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.06);
 }
-.pr-input-row > :first-child {
-  flex: 1;
+/* The host lays real macOS glass under the pane: the page adds only its tint,
+   never a second blur. */
+.pr-root[data-lens="native"] .pr-capsule {
+  background: var(--glass-native);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
-.pr-input {
+/* Open, the capsule *is* the field: the field fills it edge to edge and the
+   goo paints the same rounded shape on top, so the two read as one object at
+   one width. Before this the field was a narrower pill inside a wider capsule
+   and that leftover frame read as a squared ghost behind the pill's edge. */
+.pr-capsule-field {
+  /* Grows with the line you type, from a small pill to the stack's width, then
+     the line scrolls inside. `.pr-measure` is the same text in the field's own
+     type, so the width is the glyphs' width, not a guess. */
+  width: clamp(300px, calc(var(--line-w, 0px) + 80px), var(--stack-w));
+  transition: width 0.22s cubic-bezier(0.32, 0.72, 0, 1);
+}
+/* While the field is open the page keeps the stack's width, so widening the
+   capsule never resizes the panel or moves the avatar above it. */
+.pr-expanded {
+  width: calc(var(--stack-w) + 28px);
+}
+/* The hidden mirror the field's width is measured against: never painted, never
+   in the flow, in exactly the field's own type. */
+.pr-measure {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  white-space: pre;
+  font: 500 15px/22px var(--sans);
+  letter-spacing: 0.005em;
+}
+/* While she works the capsule is a state pill: only as wide as its word. */
+.pr-capsule-state {
+  width: max-content;
+}
+/* Shut, the capsule is the invitation: the same object, one word in it. */
+.pr-open {
+  display: block;
+  width: auto;
+  height: 44px;
+  padding: 0 18px;
+  border-radius: 22px;
+  text-align: left;
+  white-space: nowrap;
+  font: 400 15px/22px var(--sans);
+  color: rgba(244, 244, 246, 0.72);
+}
+.pr-open:focus-visible {
+  outline: 2px solid var(--eye);
+  outline-offset: 2px;
+}
+/* Shut, it is only the field: a small capsule under the avatar — and the one
+   place the black-to-glass ramp lives, because the surface is empty and the
+   word sits alone on it. */
+.pr-closed .pr-capsule {
+  width: fit-content;
+  background: var(--glass-ramp);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.pr-root[data-lens="native"].pr-closed .pr-capsule {
+  background: var(--glass-ramp-native);
+}
+
+/* The state pill: the run's word and a stop control, only as wide as its content. */
+.pr-state {
   display: flex;
   align-items: center;
   gap: 10px;
-  height: 48px;
-  padding: 0 18px 0 12px;
-  border-radius: 24px;
+  height: 44px;
+  padding: 0 8px 0 16px;
+  font: 400 11px/16px var(--mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #e2e2e8;
+  white-space: nowrap;
 }
-.pr-input-mark {
+.pr-stop {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 15px;
   display: grid;
   place-items: center;
-  flex: none;
+  /* Energy, not a warning: the red runs into a warm pink rather than sitting
+     flat, and the white square reads on it over either wallpaper. */
+  color: #fff;
+  background: linear-gradient(140deg, var(--stop-from) 0%, #ef5f63 46%, var(--stop-to) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.34),
+    inset 0 -1px 2px rgba(0, 0, 0, 0.22),
+    0 4px 10px -4px rgba(229, 68, 59, 0.55);
+  transition: transform 0.14s cubic-bezier(0.23, 1, 0.32, 1), filter 0.18s ease;
 }
-.pr-input-mark .astrid-logo {
-  width: 26px;
-  height: 21px;
+@media (hover: hover) and (pointer: fine) {
+  .pr-stop:hover {
+    filter: brightness(1.08) saturate(1.05);
+  }
 }
+.pr-stop:active {
+  transform: scale(0.92);
+}
+/* A ring that survives a red button on light glass: white offset plus a warm
+   halo, so the press never depends on the wallpaper behind it. */
+.pr-stop:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.34),
+    inset 0 -1px 2px rgba(0, 0, 0, 0.22),
+    0 0 0 5px rgba(255, 124, 155, 0.45);
+}
+
+/* Tier two: the substance in its own capsule, a level denser than the state
+   pill and further down, so it reads as a different weight of the same glass. */
+.pr-substance {
+  width: var(--stack-w);
+  margin-top: 6px;
+  box-sizing: border-box;
+  border-radius: 26px;
+  /* Same glass as the pill: one material at one opacity. */
+  background: var(--glass);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+}
+.pr-root[data-lens="native"] .pr-substance {
+  background: var(--glass-native);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+/* Input row: the field, plus the send button that springs out of its edge. It
+   fills the capsule edge to edge, so the goo's own shape is the capsule. */
+.pr-input-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  padding: 0;
+  box-sizing: border-box;
+}
+.pr-input-row > :first-child {
+  flex: 1;
+  /* An input's own intrinsic width is ~20 characters; let the field take the
+     capsule's width instead of pushing it wider. */
+  min-width: 0;
+}
+/* The send control sits on the field's right end, in the slot the mic vacates,
+   so the goo's shape is the field and nothing else — no capsule left over
+   beside a narrower pill. */
+.pr-input-row > :last-child {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  margin-top: -22px;
+}
+/* The field inside the capsule: a faint film, so the glass reads as one object
+   with an inset field rather than two stacked surfaces. */
+.pr-input {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 44px;
+  box-sizing: border-box;
+  /* Room for the mic and, in the same slot, the send button; the left inset
+     puts the first glyph on the same axis as the brief's text. */
+  padding: 0 58px 0 18px;
+  border-radius: 26px;
+}
+
+/* The sheen: light pooling where the pointer is (--gx/--gy, see glass.ts), a
+   soft wash down from the top, and a fainter one up from the bottom. */
+.pr-input::before,
+.pr-send::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background:
+    radial-gradient(
+      70% 130% at var(--gx, 24%) var(--gy, 0%),
+      rgba(255, 255, 255, 0.16),
+      rgba(255, 255, 255, 0) 62%
+    ),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.15), rgba(255, 255, 255, 0.02) 38%, rgba(255, 255, 255, 0) 70%),
+    linear-gradient(0deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0) 46%);
+}
+/* The specular rim: one hairline arc, bright where light grazes the edge. */
+.pr-input::after,
+.pr-send::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  pointer-events: none;
+  background: var(--glass-rim);
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+/* Vibrancy: over glass, ink needs a touch more weight than it does on a solid
+   card, not a flat mid-grey (apple-design §12). */
 .pr-input input {
   flex: 1;
   min-width: 0;
@@ -109,23 +390,43 @@ button {
   border: 0;
   outline: none;
   color: var(--ink);
-  font: 400 15px/22px var(--sans);
+  font: 500 15px/22px var(--sans);
+  letter-spacing: 0.005em;
+  caret-color: var(--eye);
   user-select: text;
+  text-overflow: ellipsis;
 }
 .pr-input input::placeholder {
-  color: #6b6b6b;
+  color: rgba(244, 244, 246, 0.62);
 }
+/* The send button is cut from the same glass, tinted with Astrid's blue. */
 .pr-send {
+  position: relative;
+  isolation: isolate;
   width: 44px;
   height: 44px;
   border-radius: 22px;
   display: grid;
   place-items: center;
   color: #fff;
-  background: var(--button);
+  background:
+    radial-gradient(120% 120% at 30% 0%, rgba(255, 255, 255, 0.42), rgba(255, 255, 255, 0.1) 42%, rgba(255, 255, 255, 0) 64%),
+    linear-gradient(180deg, #7483ff 0%, #4a5cf8 46%, #2e3ddb 100%);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.5),
+    inset 0 -1px 2px rgba(0, 0, 0, 0.32),
+    0 6px 14px -8px rgba(52, 66, 240, 0.85);
 }
 .pr-send {
-  transition: opacity 0.18s ease, background-color 0.18s ease;
+  transition: opacity 0.18s ease, transform 0.14s cubic-bezier(0.23, 1, 0.32, 1);
+}
+@media (hover: hover) and (pointer: fine) {
+  .pr-send:not(.pr-send-hidden):hover {
+    transform: scale(1.06);
+  }
+}
+.pr-send:not(.pr-send-hidden):active {
+  transform: scale(0.94);
 }
 .pr-send-hidden {
   opacity: 0;
@@ -138,20 +439,23 @@ button {
 
 /* Status + answer card. */
 .pr-card {
-  width: 404px;
   box-sizing: border-box;
   max-height: 520px;
   overflow-y: auto;
-  padding: 18px 20px 20px;
-  border-radius: 22px;
+  /* The answer body inside the capsule: no surface of its own, the capsule is
+     the material. It hugs its content and grows downward under the field. */
+  position: relative;
+  width: auto;
+  padding: 16px var(--gutter) 18px;
   display: flex;
   flex-direction: column;
   gap: 12px;
   user-select: text;
 }
 .pr-status {
-  display: inline-flex;
+  display: flex;
   align-items: center;
+  justify-content: center;
   gap: 10px;
   font: 400 11px/16px var(--mono);
   letter-spacing: 0.1em;
@@ -169,6 +473,10 @@ button {
   line-height: 19px;
   color: var(--muted);
 }
+/* The asked question is the header's second line: centred with the status row. */
+.pr-ask {
+  text-align: center;
+}
 .pr-asked {
   padding-bottom: 10px;
   border-bottom: 1px solid var(--line);
@@ -181,7 +489,7 @@ button {
 .pr-eyebrow {
   font: 400 10px/14px var(--mono);
   letter-spacing: 0.12em;
-  color: var(--accent);
+  color: var(--muted);
 }
 
 /* Approval. */
@@ -190,8 +498,8 @@ button {
   gap: 8px;
   padding: 14px;
   border-radius: 16px;
-  background: #1d1d1d;
-  box-shadow: inset 0 0 0 1px #333;
+  background: var(--glass-film);
+  box-shadow: inset 0 0 0 1px var(--glass-hairline);
 }
 .pr-approval p {
   margin: 0;
@@ -218,42 +526,59 @@ button {
   color: #fff;
 }
 .pr-btn-ghost {
-  background: #262626;
-  color: #cfcfcf;
+  background: var(--glass-film);
+  box-shadow: inset 0 0 0 1px var(--glass-hairline);
+  color: #e4e4e8;
 }
 .pr-btn:focus-visible {
   outline: 2px solid var(--eye);
   outline-offset: 2px;
 }
 
-/* Brief (after Ardia's daily briefs). */
+/* Brief (after Ardia's daily briefs). Three voices, one attitude: a playful
+   display line (numerals and one-word kickers, in the ring's spectrum), a
+   confident headline, and calm body copy. */
 .pr-brief {
   display: grid;
-  gap: 16px;
+  gap: 18px;
 }
 .pr-brief header {
   display: grid;
-  gap: 6px;
+  gap: 8px;
 }
 .pr-brief h1 {
   margin: 0;
-  font-size: 22px;
-  line-height: 28px;
+  font-family: var(--sans);
+  font-size: 26px;
+  line-height: 31px;
   font-weight: 500;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.022em;
+  text-wrap: balance;
 }
 .pr-caption {
   margin: 0;
-  color: #bdbdbd;
-  font-size: 14px;
-  line-height: 20px;
+  color: #b9bac2;
+  font-size: 14.5px;
+  line-height: 21px;
 }
-.pr-brief h2 {
-  margin: 0 0 8px;
-  font: 400 10px/14px var(--mono);
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--muted);
+/* The kicker is a one-word accent, so it wears the display face and the
+   spectrum; it is a section's name spoken, not a filing label. */
+.pr-brief h2,
+.pr-brief section h2 {
+  margin: 0 0 10px;
+  font-family: var(--display);
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 20px;
+  letter-spacing: 0.005em;
+  text-transform: none;
+  background: var(--spectrum);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  /* The gradient is painted on the glyphs; this keeps the invisible fill from
+     leaving a seam on rounded letters. */
+  -webkit-text-fill-color: transparent;
 }
 .pr-todos,
 .pr-updates {
@@ -261,7 +586,7 @@ button {
   margin: 0;
   padding: 0;
   display: grid;
-  gap: 8px;
+  gap: 10px;
 }
 .pr-todos li,
 .pr-updates li {
@@ -275,28 +600,66 @@ button {
 .pr-updates li > span:not(.pr-badge) {
   flex: 1;
 }
+/* A box with a tick in it, faintly, so it reads as something to check rather
+   than a radio to pick; the tick lands when the row is done. */
 .pr-check {
   flex: none;
-  width: 16px;
-  height: 16px;
-  margin-top: 2px;
-  border-radius: 8px;
-  box-shadow: inset 0 0 0 1.5px #555;
-  transition: background 0.15s, box-shadow 0.15s;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+  border-radius: 6px;
+  color: #08110f;
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.3);
+  transition: background-color 0.15s ease, box-shadow 0.15s ease;
+}
+.pr-check svg {
+  width: 11px;
+  height: 11px;
+  opacity: 0.26;
+  transition: opacity 0.12s ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  .pr-check:hover svg {
+    opacity: 0.5;
+  }
+}
+@media (hover: hover) and (pointer: fine) {
+  .pr-todos li:hover .pr-check {
+    box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.55);
+  }
+}
+.pr-check:focus-visible {
+  outline: 2px solid var(--eye);
+  outline-offset: 2px;
 }
 .pr-todos li.done .pr-check {
   background: var(--eye);
   box-shadow: none;
 }
+.pr-todos li.done .pr-check svg {
+  opacity: 1;
+}
 .pr-todos li.done > span {
   color: #6f6f6f;
   text-decoration: line-through;
 }
+/* The numeral: the display face in the ring's colours, wide enough to be a
+   beat of its own on the left of each update. */
 .pr-updates b {
   flex: none;
-  width: 22px;
-  font: 400 11px/20px var(--mono);
-  color: var(--accent);
+  width: 24px;
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: 17px;
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
+  background: var(--spectrum);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
 }
 
 /* Source badges with a popup centred above. */
@@ -311,8 +674,8 @@ button {
   height: 20px;
   padding: 0 7px;
   border-radius: 10px;
-  background: #222;
-  box-shadow: inset 0 0 0 1px #333;
+  background: var(--glass-film);
+  box-shadow: inset 0 0 0 1px var(--glass-hairline);
   font: 400 11px/14px var(--mono);
   color: #cfcfcf;
 }
@@ -337,8 +700,9 @@ button {
   gap: 2px;
   padding: 8px 10px;
   border-radius: 10px;
-  background: #0d0d0d;
-  box-shadow: 0 0 0 1px #333, 0 10px 24px #000c;
+  background: rgba(24, 25, 32, 0.94);
+  backdrop-filter: blur(18px) saturate(150%);
+  box-shadow: 0 0 0 1px var(--glass-hairline), 0 10px 24px rgba(0, 0, 0, 0.55);
   font-size: 12px;
   line-height: 16px;
   opacity: 0;
@@ -389,18 +753,28 @@ button {
   .pr-op-mark {
     animation: none;
   }
-  .pr-pop,
-  .pr-check {
+  .pr-capsule-field {
     transition: none;
+  }
+  .pr-pop,
+  .pr-check,
+  .pr-send {
+    transition: none;
+  }
+  .pr-send:not(.pr-send-hidden):active {
+    transform: none;
   }
 }
 
 /* Voice (V2-03): mic in the input, the voice ring while listening. */
 .pr-mic {
-  flex: none;
+  /* In the same slot the send button takes, so the field is the whole capsule
+     and the control always sits on its right end. */
+  position: absolute;
+  right: 6px;
+  top: 6px;
   width: 32px;
   height: 32px;
-  margin-right: -8px;
   border-radius: 16px;
   display: grid;
   place-items: center;
@@ -456,7 +830,7 @@ button {
 .pr-speak:hover,
 .pr-speak-on {
   color: var(--ink);
-  background: #262626;
+  background: var(--glass-film);
 }
 .pr-speak:focus-visible {
   outline: 2px solid var(--eye);
@@ -537,8 +911,14 @@ button {
   box-sizing: border-box;
   padding: 9px 13px 11px;
   border-radius: 4px 16px 16px 16px;
-  background: #151515;
-  box-shadow: inset 0 0 0 1px #2a2a2a, 0 8px 24px rgba(0, 0, 0, 0.35);
+  position: relative;
+  background: var(--glass);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.06),
+    0 16px 36px -22px rgba(0, 0, 0, 0.45);
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -579,11 +959,18 @@ button {
   gap: 8px;
 }
 .pr-nudge {
-  max-width: 280px;
+  width: 404px;
+  box-sizing: border-box;
   padding: 12px 14px;
   border-radius: 16px 16px 4px 16px;
-  background: #151515;
-  box-shadow: inset 0 0 0 1px #2a2a2a, 0 6px 18px #0008;
+  position: relative;
+  background: var(--glass);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.06),
+    0 14px 32px -20px rgba(0, 0, 0, 0.42);
   color: #f2f2f2;
   font-size: 13px;
   line-height: 1.4;
@@ -602,8 +989,8 @@ button {
   padding: 12px 14px;
   border: 0;
   border-radius: 14px;
-  background: #1f1f1f;
-  box-shadow: inset 0 0 0 1px #2e2e2e;
+  background: var(--glass-film);
+  box-shadow: inset 0 0 0 1px var(--glass-hairline);
   color: #f2f2f2;
   font: inherit;
   text-align: left;
@@ -612,7 +999,7 @@ button.pr-event {
   cursor: pointer;
 }
 button.pr-event:hover {
-  background: #262626;
+  background: rgba(255, 255, 255, 0.11);
 }
 button.pr-event:focus-visible {
   outline: 2px solid var(--accent);
@@ -633,4 +1020,75 @@ button.pr-event:focus-visible {
 .pr-event-text small {
   color: #a8a8a8;
   font-size: 12px;
+}
+/* Glass, adjusted for the reader's own settings (apple-design §12/§14). */
+@media (prefers-reduced-transparency: reduce) {
+  .pr-input {
+    --tint: #1b1b1f;
+  }
+  .pr-input::before {
+    opacity: 0.45;
+  }
+}
+@media (prefers-contrast: more) {
+  .pr-input {
+    --tint: #101014;
+    box-shadow:
+      inset 0 0 0 1.5px rgba(255, 255, 255, 0.85),
+      inset 0 1px 1px rgba(255, 255, 255, 0.3);
+  }
+  .pr-input::after,
+  .pr-send::after {
+    opacity: 0;
+  }
+  .pr-send {
+    background: #4459f9;
+  }
+}
+
+/* Panes that float on the desktop (a nudge, the operator's bubble) carry the
+   same specular arc as the pill. The card keeps its rim as inset shadows: it
+   scrolls, and a pseudo-element would scroll with it. */
+.pr-nudge::after,
+.pr-op-box::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  pointer-events: none;
+  background: var(--glass-rim);
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+/* Real macOS glass is under the panes: keep its frosting visible. The card is
+   only padding inside the substance capsule, so it paints nothing of its own. */
+.pr-root[data-lens="native"] .pr-nudge,
+.pr-root[data-lens="native"] .pr-op-box {
+  background: var(--glass-native);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+@media (prefers-reduced-transparency: reduce) {
+  .pr-capsule,
+  .pr-substance,
+  .pr-nudge,
+  .pr-op-box {
+    background: #1b1b1f;
+  }
+}
+@media (prefers-contrast: more) {
+  .pr-capsule,
+  .pr-substance,
+  .pr-nudge,
+  .pr-op-box {
+    background: #101014;
+    box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.85);
+  }
 }
