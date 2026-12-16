@@ -562,13 +562,10 @@ function App() {
     busy || answer || error || voice.error || calendarEvent || approval || !!question;
   return (
     <div className={`pr-root${open ? "" : " pr-closed"}`} data-lens={lens} ref={root}>
-      {voice.listening && !busy ? (
-        <VoiceHalo state="listening" stream={voice.stream} analyser={voice.analyser.current} reduced={reduced} />
-      ) : speaking ? (
-        <VoiceHalo state="speaking" stream={null} analyser={speakerAnalyser.current} reduced={reduced} />
-      ) : null}
       {/* The avatar is the anchor and the face: drag it to move Astrid, press it
-          to open or close the field. Her mood is the agent state. */}
+          to open or close the field. Her mood is the agent state — listening and
+          speaking are moods (`hearing`, `voice`), so the field's halo would only
+          be a second figure over a composition that already says it. */}
       <button
         type="button"
         className="pr-avatar"
