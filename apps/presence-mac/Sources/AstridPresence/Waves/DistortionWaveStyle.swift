@@ -245,6 +245,21 @@ public struct DistortionWavePalette: Equatable, Sendable {
         behind: DistortionWaveColor(90, 190, 255)
     )
 
+    /// Astrid's own light (ADR 0026 amendment): the mark's #4459F9 and #1A32EC
+    /// with a violet partner, so the intro pulse reads as *her* arriving rather
+    /// than as a borrowed rainbow. One family, from ice-blue through the mark's
+    /// blues into violet and back.
+    public static let astrid = DistortionWavePalette(
+        colors: [
+            DistortionWaveColor(68, 89, 249), DistortionWaveColor(124, 96, 255),
+            DistortionWaveColor(26, 50, 236), DistortionWaveColor(167, 140, 255),
+            DistortionWaveColor(52, 70, 245), DistortionWaveColor(96, 60, 230),
+            DistortionWaveColor(132, 168, 255),
+        ],
+        ahead: DistortionWaveColor(178, 156, 255),
+        behind: DistortionWaveColor(20, 26, 150)
+    )
+
     /// Greens only, from a success badge's #35BA00 out to lime and mint.
     public static let green = DistortionWavePalette(
         colors: [

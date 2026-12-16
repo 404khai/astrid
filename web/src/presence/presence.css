@@ -178,7 +178,9 @@ button {
   /* Grows with the line you type, from a small pill to the stack's width, then
      the line scrolls inside. `.pr-measure` is the same text in the field's own
      type, so the width is the glyphs' width, not a guess. */
-  width: clamp(300px, calc(var(--line-w, 0px) + 80px), var(--stack-w));
+  /* The line's own width plus the pill's insets, leaving room for the send
+     control that settles beside it at the stack's width. */
+  width: clamp(300px, calc(var(--line-w, 0px) + var(--field-slack, 74px)), calc(var(--stack-w) - 58px));
   transition: width 0.22s cubic-bezier(0.32, 0.72, 0, 1);
 }
 /* While the field is open the page keeps the stack's width, so widening the
@@ -245,6 +247,41 @@ button {
   color: #e2e2e8;
   white-space: nowrap;
 }
+/* While she works the state word shimmers (Khai, after Motion Primitives' text
+   shimmer): one bright band from the voice ring's spectrum sweeping left to
+   right over a base colour that stays legible through the whole cycle. Paint
+   only — no layout — and it stops with the state, under Reduce Motion, and
+   whenever the panel is not on screen. */
+.pr-state > span:first-child {
+  background-image:
+    linear-gradient(100deg, rgba(255, 255, 255, 0) 43%, #e6edff 50%, rgba(255, 255, 255, 0) 57%),
+    linear-gradient(#aab0c0, #aab0c0);
+  background-size: 320% 100%, 100% 100%;
+  background-repeat: no-repeat;
+  background-position: 210% 0, 0 0;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: pr-shimmer 2.6s linear infinite;
+}
+@keyframes pr-shimmer {
+  from {
+    background-position: 210% 0, 0 0;
+  }
+  to {
+    background-position: -110% 0, 0 0;
+  }
+}
+.pr-asleep .pr-state > span:first-child {
+  animation-play-state: paused;
+}
+/* A still, fully legible word: no sweep, plain ink. */
+.pr-still .pr-state > span:first-child {
+  animation: none;
+  background-image: none;
+  -webkit-text-fill-color: #e2e2e8;
+  color: #e2e2e8;
+}
 .pr-stop {
   flex: none;
   width: 30px;
@@ -304,28 +341,22 @@ button {
 
 /* Input row: the field, plus the send button that springs out of its edge. It
    fills the capsule edge to edge, so the goo's own shape is the capsule. */
-.pr-input-row {
+/* One goo group holds the pill and the send control, so the button can leave
+   the pill's edge through the liquid and settle beside it. */
+.pr-input-zone {
   position: relative;
   display: flex;
   align-items: center;
-  width: 100%;
-  padding: 0;
-  box-sizing: border-box;
+  gap: 14px;
+  width: fit-content;
+  max-width: var(--stack-w);
 }
-.pr-input-row > :first-child {
-  flex: 1;
-  /* An input's own intrinsic width is ~20 characters; let the field take the
-     capsule's width instead of pushing it wider. */
+.pr-input-zone > :first-child {
   min-width: 0;
 }
-/* The send control sits on the field's right end, in the slot the mic vacates,
-   so the goo's shape is the field and nothing else — no capsule left over
-   beside a narrower pill. */
-.pr-input-row > :last-child {
-  position: absolute;
-  top: 50%;
-  right: 6px;
-  margin-top: -22px;
+/* The button's own 14 px of air: it settles beside the pill, not on it. */
+.pr-input-zone > div > div:last-child {
+  margin-left: 14px;
 }
 /* The field inside the capsule: a faint film, so the glass reads as one object
    with an inset field rather than two stacked surfaces. */
@@ -338,15 +369,23 @@ button {
   width: 100%;
   height: 44px;
   box-sizing: border-box;
-  /* Room for the mic and, in the same slot, the send button; the left inset
-     puts the first glyph on the same axis as the brief's text. */
-  padding: 0 58px 0 18px;
+  /* Room for the mic at the right end; the left inset puts the first glyph on
+     the same axis as the brief's text. */
+  padding: 0 46px 0 18px;
   border-radius: 26px;
+}
+
+/* With a line in it the mic is gone, so the pill keeps only the caret's air
+   and hugs the text: 42 px of slack instead of the mic's 74. */
+.pr-capsule-field[data-typing] .pr-input {
+  padding-right: 14px;
+}
+.pr-capsule-field[data-typing] {
+  --field-slack: 44px;
 }
 
 /* The sheen: light pooling where the pointer is (--gx/--gy, see glass.ts), a
    soft wash down from the top, and a fainter one up from the bottom. */
-.pr-input::before,
 .pr-send::before {
   content: "";
   position: absolute;
@@ -359,11 +398,62 @@ button {
       rgba(255, 255, 255, 0.16),
       rgba(255, 255, 255, 0) 62%
     ),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.15), rgba(255, 255, 255, 0.02) 38%, rgba(255, 255, 255, 0) 70%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0.04) 30%, rgba(255, 255, 255, 0) 62%),
     linear-gradient(0deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0) 46%);
 }
+/* The glass's own light, bent by the capsule's lens (ADR 0033 amendment, fifth
+   pass): the catch-light and the pointer's pool pass through an SVG
+   feDisplacementMap built from the pill's shape, so the rim refracts instead of
+   being painted on. A faint chromatic fringe rides the same map a fifth further. */
+.pr-glass-edge,
+.pr-glass-fringe {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.pr-glass-edge {
+  background:
+    radial-gradient(
+      70% 130% at var(--gx, 24%) var(--gy, 0%),
+      rgba(255, 255, 255, 0.16),
+      rgba(255, 255, 255, 0) 62%
+    ),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0.04) 30%, rgba(255, 255, 255, 0) 62%),
+    linear-gradient(0deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0) 46%);
+  filter: url(#pr-lens);
+}
+.pr-glass-fringe {
+  /* The thick edge's colour split, at the weight of a fringe: a warm-pink cap
+     running into a cool violet one, never a rainbow. */
+  background: linear-gradient(
+    118deg,
+    rgba(255, 150, 190, 0.42) 0%,
+    rgba(180, 150, 255, 0.34) 46%,
+    rgba(120, 214, 255, 0.3) 100%
+  );
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  padding: 1.5px;
+  opacity: 0.32;
+  mix-blend-mode: screen;
+  filter: url(#pr-lens-fringe);
+}
+/* No filter support, no lens: drop the fringe rather than paint a flat ring. */
+.pr-lens-defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+
 /* The specular rim: one hairline arc, bright where light grazes the edge. */
-.pr-input::after,
 .pr-send::after {
   content: "";
   position: absolute;

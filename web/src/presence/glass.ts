@@ -30,27 +30,60 @@ function panes(root: HTMLElement) {
 }
 
 export function useLens(root: RefObject<HTMLElement | null>, on: boolean) {
-  // Where the glass is, in page points. Layout changes only: cards opening and
-  // closing, the row's own width, the panel resizing to hug the page.
+  // Where the glass is, in page points. Every rect the host is given costs it a
+  // real glass re-render, so reports are throttled to one per 120 ms with a
+  // trailing send, and a report that would repeat the last rects is dropped —
+  // typing widens the field, which is one rect, not one per keystroke.
   useLayoutEffect(() => {
     const page = root.current;
     if (!on || !page) return;
-    let queued = 0;
-    const report = () => {
-      cancelAnimationFrame(queued);
-      queued = requestAnimationFrame(() => send({ type: "glass", on: true, panes: panes(page) }));
+    let timer: number | undefined;
+    let lastSent = 0;
+    let lastRects = "";
+    const watched = new Set<Element>();
+    const flush = () => {
+      timer = undefined;
+      const rects = panes(page);
+      const key = JSON.stringify(rects);
+      lastSent = performance.now();
+      if (key === lastRects) return;
+      lastRects = key;
+      send({ type: "glass", on: true, panes: rects });
     };
+    const report = () => {
+      sync();
+      if (timer) return;
+      const wait = Math.max(0, 120 - (performance.now() - lastSent));
+      timer = window.setTimeout(flush, wait);
+    };
+    // Every pane is watched too: the field's pill grows with the line you type,
+    // and the host needs that width — at the throttle's pace, not the keystroke's.
     const observer = new ResizeObserver(report);
     observer.observe(page);
-    // Surfaces come and go with the answer; watch for them rather than re-measuring
-    // on a timer. Layout only, so one frame per change at most.
+    const sync = () => {
+      const list = [...page.querySelectorAll<HTMLElement>("[data-glass-pane]")];
+      for (const el of list) {
+        if (watched.has(el)) continue;
+        watched.add(el);
+        observer.observe(el);
+      }
+      for (const el of watched) {
+        if (el.isConnected) continue;
+        watched.delete(el);
+        observer.unobserve(el);
+      }
+    };
+    // Surfaces come and go with the answer; watch for them rather than
+    // re-measuring on a timer. Inline style changes are the field's own width
+    // and the pointer's highlight — neither moves a pane the host must know
+    // about on its own, so they are not observed.
     const mutations = new MutationObserver(report);
-    mutations.observe(page, { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "style"] });
-    report();
+    mutations.observe(page, { childList: true, subtree: true, attributeFilter: ["class"] });
+    flush();
     return () => {
       observer.disconnect();
       mutations.disconnect();
-      cancelAnimationFrame(queued);
+      clearTimeout(timer);
       send({ type: "glass", on: false });
     };
   }, [on, root]);

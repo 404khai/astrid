@@ -1,5 +1,5 @@
 import gmailIcon from "./gmail-icon.svg";
-import { StrictMode, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { StrictMode, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import "@fontsource/space-grotesk/latin-400.css";
 import "@fontsource/space-grotesk/latin-500.css";
@@ -13,6 +13,7 @@ import type { Mood } from "../studio/faces";
 import { AstroNaut } from "./AstroNaut";
 import { listen, native, send, type Brief, type Incoming } from "./bridge";
 import { useLens } from "./glass";
+import { LensFilter, useLensShape } from "./LensLayer";
 import "./presence.css";
 
 /** Runtime states → the AstroNaut's mood: Astrid's face *is* the agent state
@@ -123,6 +124,15 @@ function useDrag() {
 function App() {
   const drag = useDrag();
   const reduced = useReducedMotion();
+  // Loops that only make sense on a visible panel (the state word's shimmer):
+  // the host can keep the web view loaded while the panel is off screen.
+  const [awake, setAwake] = useState(true);
+  useEffect(() => {
+    const sync = () => setAwake(document.visibilityState !== "hidden");
+    document.addEventListener("visibilitychange", sync);
+    sync();
+    return () => document.removeEventListener("visibilitychange", sync);
+  }, []);
   const [open, setOpen] = useState(false);
   // Voice mode: a hands-free conversation on the ring, no input box.
   const [mode, setMode] = useState<"text" | "voice">("text");
@@ -407,28 +417,32 @@ function App() {
   const submitRef = useRef(submit);
   submitRef.current = submit;
 
-  // The field is a capsule that grows with the line you are typing: measured
-  // against a hidden mirror of the same text in the same face, clamped between
-  // a small pill and the stack's width (Khai's detail pass). The panel is
-  // already at full width while open, so this moves nothing above it.
-  const mirror = useRef<HTMLSpanElement>(null);
-  const [line, setLine] = useState(0);
-  useLayoutEffect(() => {
-    const el = mirror.current;
+  // The field's capsule grows with the line you type (Khai's detail pass). The
+  // width comes from a canvas measurement in the field's own face — no hidden
+  // element, no layout read, no React render per keystroke — and goes straight
+  // onto the pill as a CSS variable. The stylesheet clamps it between a small
+  // pill and the stack's width.
+  const capsule = useRef<HTMLDivElement>(null);
+  const textRef = useRef(text);
+  textRef.current = text;
+  const measure = useCallback((value: string) => {
+    const el = capsule.current;
     if (!el) return;
-    setLine(Math.ceil(el.getBoundingClientRect().width));
-  }, [text, open]);
+    const ctx = measureCtx();
+    if (!ctx) return;
+    el.style.setProperty("--line-w", `${Math.ceil(ctx.measureText(value).width)}px`);
+  }, []);
   // A web font can land after the first measure; take the width again once it
   // has, so a line already typed is never measured in the fallback face.
   useEffect(() => {
     let live = true;
     document.fonts?.ready.then(() => {
-      if (live && mirror.current) setLine(Math.ceil(mirror.current.getBoundingClientRect().width));
+      if (live) measure(textRef.current);
     });
     return () => {
       live = false;
     };
-  }, []);
+  }, [measure]);
 
   const decide = (approve: boolean) => {
     if (!approval) return;
@@ -448,6 +462,8 @@ function App() {
   const mood: Mood = beat ?? (error || voice.error ? "error" : approval ? "waiting" : (moods[state.state] ?? "idle"));
   const label = approval ? "Waiting for you" : state.label;
   const busy = asking !== null;
+  // The capsule's lens: its map is rebuilt only when the shape settles.
+  const lensShape = useLensShape(capsule, open && !busy);
 
   const choose = (card: OpCard, choice: string) => {
     send({ type: "choice", id: card.id, choice });
@@ -585,12 +601,11 @@ function App() {
   const substance =
     busy || answer || error || voice.error || calendarEvent || approval || !!question;
   return (
-    <div className={`pr-root${open ? " pr-expanded" : " pr-closed"}`} data-lens={lens} ref={root}>
-      {/* Measured only: the same text in the field's own type, off the flow, so
-          an empty field rests at the pill's minimum width. */}
-      <span className="pr-measure" ref={mirror} aria-hidden="true">
-        {text}
-      </span>
+    <div
+      className={`pr-root${open ? " pr-expanded" : " pr-closed"}${reduced ? " pr-still" : ""}${awake ? "" : " pr-asleep"}`}
+      data-lens={lens}
+      ref={root}
+    >
       {/* The avatar is the anchor and the face: drag it to move Astrid, press it
           to open or close the field. Her mood is the agent state — listening and
           speaking are moods (`hearing`, `voice`), so the field's halo would only
@@ -620,12 +635,9 @@ function App() {
           <AstroNaut mood={mood} size={56} tracking={!open && !busy} />
         </button>
       </div>
-      <div
-        className={`pr-capsule${busy ? " pr-capsule-state" : ""}${open && !busy ? " pr-capsule-field" : ""}`}
-        style={open && !busy ? { ["--line-w" as string]: `${line}px` } : undefined}
-        data-glass-pane
-      >
-        {busy ? (
+      <LensFilter width={lensShape.width} height={lensShape.height} />
+      {busy ? (
+        <div className="pr-capsule pr-capsule-state" data-glass-pane>
           <div className="pr-state pr-handle" onPointerDown={drag.onPointerDown} aria-live="polite">
             <span>{label}</span>
             <button
@@ -638,14 +650,28 @@ function App() {
               <HugeiconsIcon icon={StopIcon} size={14} strokeWidth={2} />
             </button>
           </div>
-        ) : !open ? (
+        </div>
+      ) : !open ? (
+        <div className="pr-capsule" data-glass-pane>
           <button type="button" className="pr-open" onClick={() => setOpen(true)}>
             Ask Astrid
           </button>
-        ) : (
+        </div>
+      ) : (
+        // One goo group holds the pill and the send control, so as soon as there
+        // is something to send the button detaches from the pill through the
+        // liquid and settles beside it (Khai: "the control separates fluidly").
+        <div className="pr-input-zone">
           <Liquid blur={8} contrast={20} fill="var(--glass-field)" shadow={glassRim}>
-            <div className="pr-input-row">
-              <Liquid.Item transition="bouncy">
+            <Liquid.Item transition="bouncy">
+              <div
+                className="pr-capsule pr-capsule-field"
+                ref={capsule}
+                data-typing={text.trim() ? "true" : undefined}
+                data-glass-pane
+              >
+                <span className="pr-glass-edge" aria-hidden="true" />
+                <span className="pr-glass-fringe" aria-hidden="true" />
                 <form
                   className="pr-input"
                   onSubmit={(e) => {
@@ -658,8 +684,12 @@ function App() {
                     value={text}
                     placeholder={voice.listening ? "Listening…" : "Ask or tell me what to do…"}
                     onChange={(e) => {
-                      setText(e.target.value);
-                      if (!e.target.value.trim()) dictated.current = false;
+                      const value = e.target.value;
+                      setText(value);
+                      // The pill's width follows the line, measured off the
+                      // layout: one canvas call, no reflow, no re-render.
+                      measure(value);
+                      if (!value.trim()) dictated.current = false;
                     }}
                     onFocus={() => !open && setOpen(true)}
                     aria-label="Ask Astrid"
@@ -676,28 +706,26 @@ function App() {
                     </button>
                   )}
                 </form>
-              </Liquid.Item>
-              {/* The send button springs out of the field's edge through the goo
-                  as soon as there is something to send. */}
-              <Liquid.Item
-                transition="bouncy"
-                x={text.trim() && !voice.listening ? 0 : -(44 + 24)}
-                scale={text.trim() && !voice.listening ? 1 : 0.3}
+              </div>
+            </Liquid.Item>
+            <Liquid.Item
+              transition="bouncy"
+              x={text.trim() && !voice.listening ? 0 : -SEND_GAP}
+              scale={text.trim() && !voice.listening ? 1 : 0.28}
+            >
+              <button
+                type="button"
+                className={`pr-send${text.trim() && !voice.listening ? "" : " pr-send-hidden"}`}
+                aria-label="Send"
+                onClick={() => submit()}
+                tabIndex={text.trim() && !voice.listening ? 0 : -1}
               >
-                <button
-                  type="button"
-                  className={`pr-send${text.trim() && !voice.listening ? "" : " pr-send-hidden"}`}
-                  aria-label="Send"
-                  onClick={() => submit()}
-                  tabIndex={text.trim() && !voice.listening ? 0 : -1}
-                >
-                  <HugeiconsIcon icon={ArrowUp02Icon} size={20} strokeWidth={2} />
-                </button>
-              </Liquid.Item>
-            </div>
+                <HugeiconsIcon icon={ArrowUp02Icon} size={20} strokeWidth={2} />
+              </button>
+            </Liquid.Item>
           </Liquid>
-        )}
-      </div>
+        </div>
+      )}
       {substance && (
         <div className="pr-substance" data-glass-pane>
           <div className="pr-card" aria-live="polite">
@@ -736,6 +764,23 @@ function App() {
       )}
     </div>
   );
+}
+
+/** The send control is 44 px and settles 14 px off the pill: the goo group
+ * travels that far as it detaches. */
+const SEND_GAP = 44 + 14;
+
+/** One 2D context for the field's width measurement, created once: share of the
+ * field's own type, measured without touching the DOM. */
+let measuring: CanvasRenderingContext2D | null | undefined;
+function measureCtx(): CanvasRenderingContext2D | null {
+  if (measuring !== undefined) return measuring;
+  const ctx = document.createElement("canvas").getContext("2d");
+  if (!ctx) return (measuring = null);
+  ctx.font = '500 15px "Space Grotesk", system-ui, sans-serif';
+  // The field letterspaces very slightly; canvas honours it where it can.
+  if ("letterSpacing" in ctx) (ctx as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = "0.075px";
+  return (measuring = ctx);
 }
 
 type Voice = ReturnType<typeof useVoice>;
