@@ -3,13 +3,14 @@ import "@fontsource/space-grotesk/latin-400.css";
 import "@fontsource/space-grotesk/latin-500.css";
 import "@fontsource/space-grotesk/latin-700.css";
 import "@fontsource/ibm-plex-mono/latin-400.css";
-import { ThinkingOrb } from "thinking-orbs";
-import type { OrbState } from "thinking-orbs";
-import { AstridLogo, type EyeExpression } from "../components/AstridLogo";
+import { AstridLogo } from "../components/AstridLogo";
+import { AstridMood } from "../components/AstridMood";
+import type { Mood } from "../studio/faces";
 import { Footer, Navigation, repo } from "../components/SiteChrome";
 import { VerseText } from "../components/VerseText";
 import "../styles.css";
 import "./changelog.css";
+import "../components/glass.css";
 
 const PR = `${repo}/pull/`;
 
@@ -19,8 +20,8 @@ type Entry = {
   tag: "Feature" | "Platform" | "Runtime" | "Foundation";
   lede: string;
   items: { title: string; body: string; pr: number }[];
-  /** The mark's mood beside the entry: eyes and orb for what shipped. */
-  mood?: [EyeExpression, OrbState];
+  /** The mark's mood beside the entry, in the face for what shipped. */
+  mood?: Mood;
 };
 
 // From the merged PRs on main, newest first.
@@ -35,7 +36,7 @@ const ENTRIES: Entry[] = [
       { title: "A quieter peek", body: "Peeking at a chat no longer pulls focus from what you were doing.", pr: 50 },
       { title: "Close from the edge", body: "Drag the window off its edge to put it away.", pr: 50 },
     ],
-    mood: ["weaving", "weaving"],
+    mood: "posting",
   },
   {
     date: "2026-11-14",
@@ -46,7 +47,7 @@ const ENTRIES: Entry[] = [
       { title: "Android companion", body: "A floating bubble, voice mode and blobs, with asks running on your Mac.", pr: 48 },
       { title: "Sidebar and voice page", body: "Chats in a sidebar, a dedicated voice page and the voice ring in the bubble.", pr: 49 },
     ],
-    mood: ["connecting", "connecting"],
+    mood: "syncing",
   },
   {
     date: "2026-11-14",
@@ -59,7 +60,7 @@ const ENTRIES: Entry[] = [
       { title: "Computer-use components", body: "The cursor, mark, state orb and step box documented as components.", pr: 46 },
       { title: "Diagrams grid and haptics", body: "The desktop app gains a diagrams grid, sidebar haptics and the coloured mark.", pr: 47 },
     ],
-    mood: ["working", "working"],
+    mood: "orbiting",
   },
   {
     date: "2026-11-13",
@@ -71,7 +72,7 @@ const ENTRIES: Entry[] = [
       { title: "Themes", body: "Themes for the sidebar and the content, with a settings sheet.", pr: 43 },
       { title: "Distortion Waves intro", body: "The first time Astrid appears, a wave runs up the edges of your screen.", pr: 44 },
     ],
-    mood: ["idle", "breathing"],
+    mood: "idle",
   },
   {
     date: "2026-11-13",
@@ -84,7 +85,7 @@ const ENTRIES: Entry[] = [
       { title: "Live canvas", body: "Voice asks become diagrams drawn by trusted templates in a canvas panel.", pr: 42 },
       { title: "Ask from the mark", body: "A gooey input under the on-screen mark, with brief, structured answers.", pr: 38 },
     ],
-    mood: ["listening", "listening"],
+    mood: "voice",
   },
   {
     date: "2026-11-13",
@@ -97,7 +98,7 @@ const ENTRIES: Entry[] = [
       { title: "Claude providers", body: "The Anthropic Messages API for claude-* models, and claude-code/* through the Claude Agent SDK.", pr: 36 },
       { title: "OpenCode Go", body: "opencode/* models over Chat Completions.", pr: 33 },
     ],
-    mood: ["composing", "composing"],
+    mood: "thinking",
   },
   {
     date: "2026-11-13",
@@ -109,7 +110,7 @@ const ENTRIES: Entry[] = [
       { title: "Agent states", body: "Nine thinking orbs, each with its own eye expression, a voice ring and a liquid answer box.", pr: 37 },
       { title: "Brand menu", body: "Right-click the logo to copy it as SVG or open the brand guidelines.", pr: 34 },
     ],
-    mood: ["sketching", "shaping"],
+    mood: "scanning",
   },
   {
     date: "2026-11-11",
@@ -122,7 +123,7 @@ const ENTRIES: Entry[] = [
       { title: "Foreground computer use", body: "Ephemeral vision plus bounded clicks, typing, scrolling and keys.", pr: 26 },
       { title: "A new website", body: "Astrid redefined as an on-screen personal agent, with docs.", pr: 28 },
     ],
-    mood: ["searching", "searching"],
+    mood: "searching",
   },
   {
     date: "2026-10-21",
@@ -135,7 +136,7 @@ const ENTRIES: Entry[] = [
       { title: "Admission across tool batches", body: "Runs stop when accumulated tool results would exceed the context budget.", pr: 21 },
       { title: "Live token usage", body: "Provider usage shown as it streams, with honest coverage.", pr: 20 },
     ],
-    mood: ["connecting", "connecting"],
+    mood: "syncing",
   },
   {
     date: "2026-10-16",
@@ -147,7 +148,7 @@ const ENTRIES: Entry[] = [
       { title: "Context meter", body: "Always-visible context budget, and routing that survives resume.", pr: 15 },
       { title: "Scheduler and workers", body: "Bounded read-only tasks with dependencies, cancellation and reconciliation.", pr: 16 },
     ],
-    mood: ["solving", "solving"],
+    mood: "calculating",
   },
   {
     date: "2026-10-08",
@@ -160,7 +161,7 @@ const ENTRIES: Entry[] = [
       { title: "Observability", body: "Optional, metadata-only traces of every model and tool call.", pr: 7 },
       { title: "Targeted reads", body: "Line-range reads and paginated search with context.", pr: 8 },
     ],
-    mood: ["working", "working"],
+    mood: "orbiting",
   },
   {
     date: "2026-10-06",
@@ -172,7 +173,7 @@ const ENTRIES: Entry[] = [
       { title: "Terminal UI", body: "A terminal client redesigned around runtime events.", pr: 2 },
       { title: "Execution environment", body: "Timeouts, output limits, workspace boundaries, permissions and diffs.", pr: 3 },
     ],
-    mood: ["idle", "breathing"],
+    mood: "idle",
   },
 ];
 
@@ -233,8 +234,7 @@ function Changelog() {
                 >
                   {entry.mood && (
                     <span className="cl-mood" aria-hidden="true">
-                      <AstridLogo expression={entry.mood[0]} />
-                      <ThinkingOrb state={entry.mood[1]} size={32} theme="dark" />
+                      <AstridMood mood={entry.mood} size={44} />
                     </span>
                   )}
                   <time dateTime={entry.date}>

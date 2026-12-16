@@ -11,13 +11,14 @@ import { NavigationCompass } from "../components/nexvyn/NavigationCompass";
 import { ScrollIndicator } from "../components/nexvyn/ScrollIndicator";
 import { VerseText } from "../components/VerseText";
 import { CursorGrid } from "./Cursors";
-import { ListeningCard, OrbGrid, OutputBox } from "./AgentStates";
+import { ListeningCard, OutputBox, StateGrid } from "./AgentStates";
 import { AskBox, ComputerUseGrid } from "./ComputerUse";
 import "../styles.css";
 import "./cursors.css";
 import "./agent-states.css";
 import "./computer-use.css";
 import "./docs.css";
+import "../components/glass.css";
 import StudioApp from "../studio/App";
 import "../studio/studio.css";
 
@@ -199,12 +200,11 @@ function Components() {
       </Section>
       <Section index={1} eyebrow="02 / AGENT STATES" title="What Astrid is doing">
         <p className="doc-text">
-          The mark carries a thinking orb beside it, the way it trails each cursor, so you can
-          always tell whether Astrid is looking, solving or writing. Orbs from{" "}
-          <code>thinking-orbs</code>, listening from <code>voice-ring</code>, and the answer
-          surface from <code>liquid-gooey</code>.
+          The mark’s own face carries the state: two moons orbiting while it works, radar scopes
+          while it searches, glyphs while it solves, a waveform while it listens. Listening comes
+          from <code>voice-ring</code>, and the answer surface from <code>liquid-gooey</code>.
         </p>
-        <OrbGrid />
+        <StateGrid />
         <div className="as-demo">
           <ListeningCard />
           <OutputBox />
@@ -212,8 +212,8 @@ function Components() {
       </Section>
       <Section index={2} eyebrow="03 / COMPUTER USE" title="Astrid at work on screen">
         <p className="doc-text">
-          When Astrid operates your Mac, its cursor carries the mark and a state orb, and the
-          presence step box says what it is doing. Each action has its own cursor and eyes:
+          When Astrid operates your Mac, its cursor carries the mark in the face for the step, and
+          the presence step box says what it is doing. Each action has its own cursor and eyes:
           looking, pointing for <b>Show me</b>, then clicking, typing or scrolling only after
           <b> Do it</b>, and stopping at anything it isn’t allowed to do.
         </p>

@@ -1,0 +1,64 @@
+/* Liquid glass: the material for the surfaces Astrid draws — translucent, lit, floating.
+ * One definition for the agent states, the computer-use cards and the changelog entries, so
+ * a card never reads as a flat near-black fill with a grey border. */
+:root {
+  /* A smoked pane: a dark translucent base keeps the ink legible over any wallpaper, and the
+     white sheen on top of it is the light the material catches. */
+  --glass: linear-gradient(152deg, rgba(255, 255, 255, 0.115), rgba(255, 255, 255, 0.02) 46%, rgba(255, 255, 255, 0.062)),
+    rgba(10, 11, 16, 0.62);
+  --glass-blur: blur(20px) saturate(170%) brightness(0.9);
+  --glass-edge: inset 0 1px 0 rgba(255, 255, 255, 0.24);
+  --glass-rim: inset 0 0 0 1px rgba(255, 255, 255, 0.07);
+  --glass-depth: inset 0 -24px 30px -28px rgba(0, 0, 0, 0.6);
+  --glass-float: 0 1px 1px rgba(0, 0, 0, 0.22), 0 18px 40px -26px rgba(0, 0, 0, 0.8);
+  /* A recessed well: the part of a glass card that sinks in, like a screen behind its frame. */
+  --glass-well: rgba(6, 7, 11, 0.34);
+  --glass-well-edge: inset 0 1px 2px rgba(0, 0, 0, 0.5), inset 0 -1px 0 rgba(255, 255, 255, 0.07);
+}
+
+.glass,
+.docs-main .cc-card,
+.cl-item,
+.as-listen,
+.as-output {
+  background: var(--glass);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow: var(--glass-edge), var(--glass-rim), var(--glass-depth), var(--glass-float);
+}
+
+/* No backdrop blur to sample (older browsers): lean on the surface instead of going flat. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass,
+  .docs-main .cc-card,
+  .cl-item,
+  .as-listen,
+  .as-output {
+    background: linear-gradient(152deg, #23262f, #191b22 52%, #20232b);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .glass,
+  .docs-main .cc-card,
+  .cl-item,
+  .as-listen,
+  .as-output {
+    background: #1c1e25;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+@media (prefers-contrast: more) {
+  .glass,
+  .docs-main .cc-card,
+  .cl-item,
+  .as-listen,
+  .as-output {
+    background: #15171d;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.7);
+  }
+}

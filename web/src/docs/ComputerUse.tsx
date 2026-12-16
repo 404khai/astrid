@@ -1,17 +1,17 @@
 import { useState, type CSSProperties, type ReactNode } from "react";
-import { ThinkingOrb } from "thinking-orbs";
-import type { OrbState } from "thinking-orbs";
 import { Liquid } from "liquid-gooey";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { ArrowUp02Icon, AudioWave01Icon } from "@hugeicons/core-free-icons";
-import { AstridLogo, type EyeExpression } from "../components/AstridLogo";
+import type { Mood } from "../studio/faces";
+import { AstridLogo } from "../components/AstridLogo";
+import { AstridMood } from "../components/AstridMood";
 import { cursors } from "../components/cursors";
 
 const SIZE = 32;
 const cursorNamed = (name: string) => cursors.find((cursor) => cursor.name === name)!;
 
-/** Astrid on screen: the cursor, with the mark and its state orb trailing it. */
-function Operator({ cursor, eyes, orb }: { cursor: string; eyes: EyeExpression; orb: OrbState }) {
+/** Astrid on screen: the cursor, with the mark trailing it in the face for what it is doing. */
+function Operator({ cursor, mood }: { cursor: string; mood: Mood }) {
   const art = cursorNamed(cursor);
   const [hx, hy] = art.hot;
   return (
@@ -27,8 +27,7 @@ function Operator({ cursor, eyes, orb }: { cursor: string; eyes: EyeExpression; 
         {art.art}
       </svg>
       <span className="cu-follow" style={{ left: 32 - hx + 4, top: 32 - hy - 6 }}>
-        <AstridLogo expression={eyes} />
-        <ThinkingOrb state={orb} size={20} theme="dark" />
+        <AstridMood mood={mood} size={26} />
       </span>
     </div>
   );
@@ -36,24 +35,24 @@ function Operator({ cursor, eyes, orb }: { cursor: string; eyes: EyeExpression; 
 
 /** The presence step box: state line, what Astrid is doing, and the choices. */
 function StepBox({
-  orb,
+  mood,
   state,
   text,
   actions,
   hint,
 }: {
-  orb: OrbState;
+  mood: Mood;
   state: string;
   text: string;
   actions?: [string, string];
   hint?: string;
 }) {
   return (
-    <Liquid blur={8} contrast={20} fill="#151515" shadow="inset 0 0 0 1px #2a2a2a">
+    <Liquid blur={8} contrast={20} fill="rgba(17, 18, 23, 0.66)" shadow="inset 0 0 0 1px rgba(255, 255, 255, 0.09), inset 0 1px 0 rgba(255, 255, 255, 0.15), 0 10px 26px rgba(0, 0, 0, 0.35)">
       <Liquid.Item transition="smooth">
         <div className="cu-box">
           <div className="cu-state">
-            <ThinkingOrb state={orb} size={20} theme="dark" />
+            <AstridMood mood={mood} size={20} />
             <span>{state}</span>
           </div>
           <p>{text}</p>
@@ -90,8 +89,7 @@ type Scene = {
   name: string;
   note: string;
   cursor: string;
-  eyes: EyeExpression;
-  orb: OrbState;
+  mood: Mood;
   /** Where the cursor rests and where it travels to, as % of the stage. */
   from: [number, number];
   to: [number, number];
@@ -116,20 +114,18 @@ const scenes: Scene[] = [
     name: "Look",
     note: "one approved frame",
     cursor: "Focus",
-    eyes: "searching",
-    orb: "searching",
+    mood: "searching",
     from: [30, 70],
     to: [62, 40],
     screen: <Window>{rows}</Window>,
-    box: { orb: "searching", state: "Looking", text: "Reading your screen. One frame, nothing stored." },
+    box: { mood: "searching", state: "Looking", text: "Reading your screen. One frame, nothing stored." },
   },
   {
     id: "show",
     name: "Show me",
     note: "points, never clicks",
     cursor: "Arrow click",
-    eyes: "working",
-    orb: "working",
+    mood: "orbiting",
     from: [24, 72],
     to: [74, 30],
     screen: (
@@ -142,15 +138,14 @@ const scenes: Scene[] = [
         {rows}
       </Window>
     ),
-    box: { orb: "listening", state: "Step 2 of 4", text: "Export is up here, top right.", actions: ["Do it", "Show me"] },
+    box: { mood: "voice", state: "Step 2 of 4", text: "Export is up here, top right.", actions: ["Do it", "Show me"] },
   },
   {
     id: "click",
     name: "Do it · click",
     note: "after you press Do it",
     cursor: "Press button",
-    eyes: "solving",
-    orb: "working",
+    mood: "orbiting",
     from: [30, 74],
     to: [72, 30],
     screen: (
@@ -164,15 +159,14 @@ const scenes: Scene[] = [
         <span className="cu-ripple" aria-hidden="true" />
       </Window>
     ),
-    box: { orb: "working", state: "Doing step 2", text: "Clicking Export on a fresh frame.", hint: "SAY “STOP” ANY TIME" },
+    box: { mood: "orbiting", state: "Doing step 2", text: "Clicking Export on a fresh frame.", hint: "SAY “STOP” ANY TIME" },
   },
   {
     id: "type",
     name: "Do it · type",
     note: "short text only",
     cursor: "Text select",
-    eyes: "composing",
-    orb: "composing",
+    mood: "thinking",
     from: [70, 76],
     to: [36, 44],
     screen: (
@@ -189,15 +183,14 @@ const scenes: Scene[] = [
         </div>
       </Window>
     ),
-    box: { orb: "composing", state: "Doing step 3", text: "Typing “Q3 report” into Name." },
+    box: { mood: "thinking", state: "Doing step 3", text: "Typing “Q3 report” into Name." },
   },
   {
     id: "scroll",
     name: "Do it · scroll",
     note: "finds what’s off screen",
     cursor: "Grab",
-    eyes: "searching",
-    orb: "connecting",
+    mood: "syncing",
     from: [56, 70],
     to: [56, 40],
     screen: (
@@ -208,15 +201,14 @@ const scenes: Scene[] = [
         </div>
       </Window>
     ),
-    box: { orb: "connecting", state: "Doing step 1", text: "Scrolling down to Totals." },
+    box: { mood: "syncing", state: "Doing step 1", text: "Scrolling down to Totals." },
   },
   {
     id: "ask",
     name: "Needs your OK",
     note: "outside the grant",
     cursor: "Not allowed",
-    eyes: "idle",
-    orb: "breathing",
+    mood: "idle",
     from: [40, 70],
     to: [70, 36],
     screen: (
@@ -232,7 +224,7 @@ const scenes: Scene[] = [
         </div>
       </Window>
     ),
-    box: { orb: "breathing", state: "Waiting for you", text: "Sending mail isn’t something I can do.", actions: ["Show me", "Stop"] },
+    box: { mood: "idle", state: "Waiting for you", text: "Sending mail isn’t something I can do.", actions: ["Show me", "Stop"] },
   },
 ];
 
@@ -252,7 +244,7 @@ function SceneCard({ scene, index }: { scene: Scene; index: number }) {
       >
         {scene.screen}
         <div className="cu-pilot">
-          <Operator cursor={scene.cursor} eyes={scene.eyes} orb={scene.orb} />
+          <Operator cursor={scene.cursor} mood={scene.mood} />
         </div>
         <div className="cu-box-slot">
           <StepBox {...scene.box} />
@@ -283,7 +275,7 @@ export function AskBox() {
   const ready = text.trim().length > 0;
   return (
     <div className="cu-ask">
-      <Liquid blur={8} contrast={20} fill="#151515" shadow="inset 0 0 0 1px #2a2a2a">
+      <Liquid blur={8} contrast={20} fill="rgba(17, 18, 23, 0.66)" shadow="inset 0 0 0 1px rgba(255, 255, 255, 0.09), inset 0 1px 0 rgba(255, 255, 255, 0.15), 0 10px 26px rgba(0, 0, 0, 0.35)">
         <div className="cu-ask-row">
           <Liquid.Item transition="bouncy">
             <form className="cu-input" onSubmit={(event) => event.preventDefault()}>

@@ -217,10 +217,6 @@
   gap: 6px;
   animation: follow-bob 2.4s ease-in-out infinite;
 }
-.cu-follow .astrid-logo {
-  width: 30px;
-  height: 24px;
-}
 .cu-box-slot {
   position: absolute;
   left: 18px;
