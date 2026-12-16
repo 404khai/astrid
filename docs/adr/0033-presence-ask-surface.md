@@ -45,3 +45,76 @@ Status: **Accepted 2026-11-13.** The maintainer asked to "do this gmail stuff on
 - **Building.** The ask UI must be built with Node before use.
 - **Debugging.** `ASTRID_ASK_SNAPSHOT=/path.png` saves the panel's own web
   content (never the screen) for headless checks.
+
+## Amendment 2026-12-16: liquid glass, the AstroNaut face, no orbs (agent's call pending maintainer review)
+
+The maintainer asked for the presence to be redefined around him: "the floating
+input becomes liquid glass … the avatar is an AstroNaut" (docs › AstroNauts),
+then "let's try to do black to glass, see droppy on my mac and the new
+macOS 27/26 finder", "drop the thinking orbs, use the moods", and "the
+generated ui, along with everything below it, doesn't look visually balanced".
+This amendment records the calls made against that brief. Presentation and
+assets only: no model routing, permissions, capture, input injection, mail,
+calendar or runtime protocol changes.
+
+- **The input is real macOS glass, not a CSS imitation.** A WKWebView cannot
+  sample the desktop behind its panel, so `AskPanel` puts an
+  `NSGlassEffectView` (Liquid Glass, macOS 26+) *under* the web view and the
+  page paints only its light: a specular rim, a top catch-light, a soft bottom
+  shadow, a highlight that follows the pointer, and a smoked tint that keeps
+  white ink legible on any wallpaper. Before macOS 26 an `NSVisualEffectView`
+  (behind-window blur) stands in. The page reports where its glass is; the host
+  places the lens; the web view stays on top, so focus, typing, caret and
+  every key path are untouched. Nothing samples the screen.
+  - **Style.** `.regular` with a dark tint, never `.clear`: clear glass lenses
+    the panel's own text and the pill's mark (seen in testing as a doubled
+    ghost) and has no dimming of its own. The tint is what makes white ink hold
+    over a light wallpaper.
+  - **Why the web layer still paints light.** The lens is a plain glass pane;
+    the page's rim, sheen and pointer highlight are what make it read as a
+    liquid membrane rather than a grey rectangle.
+  - **Every surface, one material.** The input pill, the status/answer card,
+    the approval panel, a nudge and the operator bubble use the same material,
+    smoked enough for dense text. A panel that sits *on* glass (the approval
+    block, source badges, ghost buttons, the calendar card) is a faint white
+    film plus a hairline — never a second translucent surface, and never a
+    near-black fill with a grey border.
+  - **Fallbacks.** In a plain browser (no host to reply) the stylesheet keeps a
+    full tinted glass of its own. `prefers-reduced-transparency` makes every
+    surface solid, `prefers-contrast: more` adds a defined border, and Reduce
+    Motion removes the pointer highlight's transition — the glass itself stays.
+- **Additive page ↔ host message `glass`.** `{type:"glass", on, panes:[{x, y,
+  width, height, radius}]}`: pane rects in page points, sent on layout change
+  only (a rAF-coalesced ResizeObserver + MutationObserver), never per frame, so
+  typing and panel resizes keep their latency. The host answers
+  `{type:"glass", native:true}` once its lens is up so the page can let its own
+  tint go. An older page or host that ignores it degrades to the CSS glass. Not
+  a presence-protocol (v1) field: `astrid presence-ask` is unchanged.
+- **The face is an AstroNaut.** `web/src/presence/astronaut.mark.json` is one
+  `astrid/mark@1` object (dual, classic, curved, `4459F9/1A32EC` arches,
+  `121212` window, `00F7D5` eyes) drawn by the studio's own renderer
+  (`web/src/studio/Astrid.tsx`), so the presence and the docs cannot drift. The
+  file is resolved at build time (`import.meta.glob`): delete it and the
+  presence falls back to the original logo instead of failing to build.
+  - **States are moods.** The runtime's states map to the mark system's moods —
+    `working → orbiting`, `searching → searching`, `weaving → syncing`,
+    `composing → calculating`, `listening → hearing`, an approval →
+    `waiting`, a failure → `error`, and an answer landing as one `happy` beat
+    (1.8 s) before settling back to `idle`. At rest she is `idle`: blinking,
+    drifting, and her eyes following the system cursor the host already
+    replays into the page.
+  - **No thinking orbs in the presence.** `ThinkingOrb` is gone from
+    `web/src/presence`; the mark *is* the progress. (`thinking-orbs` stays a
+    dependency: the canvas, docs and changelog still use it.)
+- **One axis.** A single gutter (`--gutter`, 18 px) runs through the status
+  row, the ask line, the cards and the input row, and a status header reads as
+  one centred group (mark + label) instead of a floating mark beside
+  left-aligned text.
+- **Debug hook.** `ASTRID_ASK_PREVIEW="text"` (or `"ask:text"`) opens the
+  surface with that text for screenshots on a machine where nothing can click
+  for it, next to the existing `ASTRID_SAY` and `ASTRID_ASK_SNAPSHOT`. It is
+  not reachable in normal use and starts no runtime of its own.
+- **Not done.** Real refraction of the *panel's own* content (the lens is a
+  backdrop effect, so panes never warp each other), a glass canvas panel
+  (still flat, out of this slice), video or hover states beyond the pointer
+  highlight, and any morph from the collapsed mark into the pill.

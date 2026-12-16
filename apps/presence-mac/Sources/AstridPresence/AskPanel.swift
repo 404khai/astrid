@@ -54,6 +54,9 @@ final class AskController: NSObject, WKScriptMessageHandler, WKNavigationDelegat
     private let childWrites = DispatchQueue(label: "dev.astrid.presence.ask-writes")
     private let panel: AskPanel
     private let web: WKWebView
+    /// ADR 0033 amendment: real macOS glass under the input pill.
+    private let lens = GlassLens()
+    private var toldGlass = false
     private var child: Process?
     private var childInput: FileHandle?
     private var buffer = Data()
@@ -105,7 +108,12 @@ final class AskController: NSObject, WKScriptMessageHandler, WKNavigationDelegat
         panel.becomesKeyOnlyIfNeeded = true
         web.setValue(false, forKey: "drawsBackground")
         web.navigationDelegate = self
-        panel.contentView = web
+        // The glass sits under the web view, which stays on top and keeps the
+        // caret: the page reports its pill's rect and draws the light on it.
+        web.autoresizingMask = [.width, .height]
+        lens.addSubview(web)
+        lens.autoresizesSubviews = true
+        panel.contentView = lens
         web.load(URLRequest(url: URL(string: "astrid-ui://app/\(config.ui.lastPathComponent)")!))
         place()
         panel.orderFrontRegardless()
@@ -210,6 +218,26 @@ final class AskController: NSObject, WKScriptMessageHandler, WKNavigationDelegat
                 place()
                 let frame = panel.frame
                 anchor = NSPoint(x: frame.midX, y: frame.minY)
+            }
+        case "glass":
+            // ADR 0033 amendment: where the page's glass panes are (the input
+            // pill, the answer card, a nudge), so the host's lens sits exactly
+            // under them; and whether that glass is real (Liquid Glass on
+            // macOS 26) so the page can let its own tint go.
+            if body["on"] as? Bool == true, let list = body["panes"] as? [[String: Any]] {
+                let panes = list.compactMap { pane -> GlassLens.Pane? in
+                    guard let x = pane["x"] as? Double, let y = pane["y"] as? Double,
+                          let w = pane["width"] as? Double, let h = pane["height"] as? Double, w > 0, h > 0 else { return nil }
+                    return GlassLens.Pane(rect: CGRect(x: x, y: y, width: w, height: h), radius: pane["radius"] as? Double ?? 20)
+                }
+                lens.place(panes)
+                if lens.isNative, !toldGlass {
+                    toldGlass = true
+                    deliver(["type": "glass", "native": true])
+                }
+            } else {
+                lens.hide()
+                toldGlass = false
             }
         case "expanded":
             expanded = body["expanded"] as? Bool == true
@@ -461,6 +489,16 @@ final class AskController: NSObject, WKScriptMessageHandler, WKNavigationDelegat
         if let text = ProcessInfo.processInfo.environment["ASTRID_SAY"] {
             speaker.prepare()
             DispatchQueue.main.asyncAfter(deadline: .now() + 10) { [weak self] in self?.speaker.say(text) }
+        }
+        // Debug: ASTRID_ASK_PREVIEW="text" opens the ask surface with that text in
+        // the input; "ask:text" sends it too. For screenshots of the surface on a
+        // machine where nothing can click for it (no model, mail or screen use).
+        if let preview = ProcessInfo.processInfo.environment["ASTRID_ASK_PREVIEW"] {
+            let asking = preview.hasPrefix("ask:")
+            let text = asking ? String(preview.dropFirst(4)) : preview
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
+                self?.deliver(["type": "preview", "text": String(text.prefix(500)), "ask": asking])
+            }
         }
         guard let path = ProcessInfo.processInfo.environment["ASTRID_ASK_SNAPSHOT"] else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 2) {

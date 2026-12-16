@@ -4,11 +4,41 @@
   --mono: "IBM Plex Mono", ui-monospace, monospace;
   --sans: "Space Grotesk", system-ui, sans-serif;
   --ink: #f4f4f4;
-  --muted: #9a9a9a;
-  --line: #2a2a2a;
+  --muted: #c9cad2;
   --accent: #6575ff;
   --button: #4459f9;
   --eye: #00f7d5;
+  /* Glass (ADR 0033 amendment). --glass-fill is the liquid membrane the goo
+     group paints under every card and the input; the pill's own tint is
+     --glass-tint here and nearly clear when the host lays real macOS glass
+     under it (AskPanel + glass.ts). The rim is the conic arc that catches
+     the light on the top-left and bottom-right of a glass edge. */
+  --glass-fill: rgba(13, 14, 18, 0.32);
+  --glass-tint: rgba(17, 18, 24, 0.55);
+  --glass-tint-native: rgba(13, 14, 20, 0.44);
+  /* Cards: the same material as the pill, heavier, because they carry text.
+     Over real glass the host's lens does the frosting, so the tint lets go. */
+  --glass-card: rgba(18, 19, 25, 0.84);
+  --glass-card-native: rgba(16, 17, 23, 0.5);
+  /* One gutter for the status row, the ask line, the cards and the input row:
+     everything in the column starts on the same axis. */
+  --gutter: 18px;
+  /* A faint film for panels that sit *on* glass: a lightening, not a second
+     translucent surface. */
+  --glass-film: rgba(255, 255, 255, 0.06);
+  --glass-hairline: rgba(255, 255, 255, 0.1);
+  --line: rgba(255, 255, 255, 0.1);
+  --glass-rim: conic-gradient(
+    from 196deg,
+    rgba(255, 255, 255, 0.46) 0deg,
+    rgba(255, 255, 255, 0.16) 26deg,
+    rgba(255, 255, 255, 0.02) 70deg,
+    rgba(255, 255, 255, 0) 130deg,
+    rgba(255, 255, 255, 0) 210deg,
+    rgba(255, 255, 255, 0.06) 260deg,
+    rgba(255, 255, 255, 0.28) 308deg,
+    rgba(255, 255, 255, 0.46) 360deg
+  );
   color-scheme: dark;
 }
 html,
@@ -62,6 +92,11 @@ button {
   width: 52px;
   height: 42px;
 }
+/* AstroNaut marks (docs › AstroNauts) carry their own size from the component. */
+.pr-root .astronaut,
+.pr-root .astronaut svg {
+  display: block;
+}
 .pr-mark:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
@@ -86,12 +121,65 @@ button {
   flex: 1;
 }
 .pr-input {
+  --tint: var(--glass-tint);
+  position: relative;
+  isolation: isolate;
   display: flex;
   align-items: center;
   gap: 10px;
-  height: 48px;
-  padding: 0 18px 0 12px;
-  border-radius: 24px;
+  height: 52px;
+  padding: 0 16px 0 var(--gutter);
+  border-radius: 26px;
+  background: var(--tint);
+  /* The lens body: a catch-light along the top edge, a soft shadow pooling at
+     the bottom, and the thick inner edge that reads as glass rather than a flat
+     fill. No border: the material separates itself from the desktop. */
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.26),
+    inset 0 -10px 18px -14px rgba(0, 0, 0, 0.34),
+    inset 0 10px 18px -16px rgba(255, 255, 255, 0.45);
+}
+/* Real macOS glass is under the pill: keep its frosting visible. */
+.pr-root[data-lens="native"] .pr-input {
+  --tint: var(--glass-tint-native);
+}
+
+/* The sheen: light pooling where the pointer is (--gx/--gy, see glass.ts), a
+   soft wash down from the top, and a fainter one up from the bottom. */
+.pr-input::before,
+.pr-send::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background:
+    radial-gradient(
+      70% 130% at var(--gx, 24%) var(--gy, 0%),
+      rgba(255, 255, 255, 0.16),
+      rgba(255, 255, 255, 0) 62%
+    ),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.15), rgba(255, 255, 255, 0.02) 38%, rgba(255, 255, 255, 0) 70%),
+    linear-gradient(0deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0) 46%);
+}
+/* The specular rim: one hairline arc, bright where light grazes the edge. */
+.pr-input::after,
+.pr-send::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  pointer-events: none;
+  background: var(--glass-rim);
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
 }
 .pr-input-mark {
   display: grid;
@@ -102,6 +190,8 @@ button {
   width: 26px;
   height: 21px;
 }
+/* Vibrancy: over glass, ink needs a touch more weight than it does on a solid
+   card, not a flat mid-grey (apple-design §12). */
 .pr-input input {
   flex: 1;
   min-width: 0;
@@ -109,23 +199,42 @@ button {
   border: 0;
   outline: none;
   color: var(--ink);
-  font: 400 15px/22px var(--sans);
+  font: 500 15px/22px var(--sans);
+  letter-spacing: 0.005em;
+  caret-color: var(--eye);
   user-select: text;
 }
 .pr-input input::placeholder {
-  color: #6b6b6b;
+  color: rgba(244, 244, 246, 0.62);
 }
+/* The send button is cut from the same glass, tinted with Astrid's blue. */
 .pr-send {
+  position: relative;
+  isolation: isolate;
   width: 44px;
   height: 44px;
   border-radius: 22px;
   display: grid;
   place-items: center;
   color: #fff;
-  background: var(--button);
+  background:
+    radial-gradient(120% 120% at 30% 0%, rgba(255, 255, 255, 0.42), rgba(255, 255, 255, 0.1) 42%, rgba(255, 255, 255, 0) 64%),
+    linear-gradient(180deg, #7483ff 0%, #4a5cf8 46%, #2e3ddb 100%);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.5),
+    inset 0 -1px 2px rgba(0, 0, 0, 0.32),
+    0 6px 14px -8px rgba(52, 66, 240, 0.85);
 }
 .pr-send {
-  transition: opacity 0.18s ease, background-color 0.18s ease;
+  transition: opacity 0.18s ease, transform 0.14s cubic-bezier(0.23, 1, 0.32, 1);
+}
+@media (hover: hover) and (pointer: fine) {
+  .pr-send:not(.pr-send-hidden):hover {
+    transform: scale(1.06);
+  }
+}
+.pr-send:not(.pr-send-hidden):active {
+  transform: scale(0.94);
 }
 .pr-send-hidden {
   opacity: 0;
@@ -142,16 +251,24 @@ button {
   box-sizing: border-box;
   max-height: 520px;
   overflow-y: auto;
-  padding: 18px 20px 20px;
+  /* A pane of the same glass as the pill, smoked enough for dense text over
+     any wallpaper; the host's lens frosts it where it can. */
+  position: relative;
+  background: var(--glass-card);
+  padding: 16px var(--gutter) 18px;
   border-radius: 22px;
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.2),
+    inset 0 -10px 18px -14px rgba(0, 0, 0, 0.32);
   display: flex;
   flex-direction: column;
   gap: 12px;
   user-select: text;
 }
 .pr-status {
-  display: inline-flex;
+  display: flex;
   align-items: center;
+  justify-content: center;
   gap: 10px;
   font: 400 11px/16px var(--mono);
   letter-spacing: 0.1em;
@@ -168,6 +285,10 @@ button {
   font-size: 13px;
   line-height: 19px;
   color: var(--muted);
+}
+/* The asked question is the header's second line: centred with the status row. */
+.pr-ask {
+  text-align: center;
 }
 .pr-asked {
   padding-bottom: 10px;
@@ -190,8 +311,8 @@ button {
   gap: 8px;
   padding: 14px;
   border-radius: 16px;
-  background: #1d1d1d;
-  box-shadow: inset 0 0 0 1px #333;
+  background: var(--glass-film);
+  box-shadow: inset 0 0 0 1px var(--glass-hairline);
 }
 .pr-approval p {
   margin: 0;
@@ -218,8 +339,9 @@ button {
   color: #fff;
 }
 .pr-btn-ghost {
-  background: #262626;
-  color: #cfcfcf;
+  background: var(--glass-film);
+  box-shadow: inset 0 0 0 1px var(--glass-hairline);
+  color: #e4e4e8;
 }
 .pr-btn:focus-visible {
   outline: 2px solid var(--eye);
@@ -311,8 +433,8 @@ button {
   height: 20px;
   padding: 0 7px;
   border-radius: 10px;
-  background: #222;
-  box-shadow: inset 0 0 0 1px #333;
+  background: var(--glass-film);
+  box-shadow: inset 0 0 0 1px var(--glass-hairline);
   font: 400 11px/14px var(--mono);
   color: #cfcfcf;
 }
@@ -337,8 +459,9 @@ button {
   gap: 2px;
   padding: 8px 10px;
   border-radius: 10px;
-  background: #0d0d0d;
-  box-shadow: 0 0 0 1px #333, 0 10px 24px #000c;
+  background: rgba(24, 25, 32, 0.94);
+  backdrop-filter: blur(18px) saturate(150%);
+  box-shadow: 0 0 0 1px var(--glass-hairline), 0 10px 24px rgba(0, 0, 0, 0.55);
   font-size: 12px;
   line-height: 16px;
   opacity: 0;
@@ -390,8 +513,12 @@ button {
     animation: none;
   }
   .pr-pop,
-  .pr-check {
+  .pr-check,
+  .pr-send {
     transition: none;
+  }
+  .pr-send:not(.pr-send-hidden):active {
+    transform: none;
   }
 }
 
@@ -456,7 +583,7 @@ button {
 .pr-speak:hover,
 .pr-speak-on {
   color: var(--ink);
-  background: #262626;
+  background: var(--glass-film);
 }
 .pr-speak:focus-visible {
   outline: 2px solid var(--eye);
@@ -537,8 +664,12 @@ button {
   box-sizing: border-box;
   padding: 9px 13px 11px;
   border-radius: 4px 16px 16px 16px;
-  background: #151515;
-  box-shadow: inset 0 0 0 1px #2a2a2a, 0 8px 24px rgba(0, 0, 0, 0.35);
+  position: relative;
+  background: var(--glass-card);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.2),
+    inset 0 -10px 18px -14px rgba(0, 0, 0, 0.32),
+    0 16px 36px -22px rgba(0, 0, 0, 0.45);
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -582,8 +713,12 @@ button {
   max-width: 280px;
   padding: 12px 14px;
   border-radius: 16px 16px 4px 16px;
-  background: #151515;
-  box-shadow: inset 0 0 0 1px #2a2a2a, 0 6px 18px #0008;
+  position: relative;
+  background: var(--glass-card);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.2),
+    inset 0 -10px 18px -14px rgba(0, 0, 0, 0.32),
+    0 14px 32px -20px rgba(0, 0, 0, 0.42);
   color: #f2f2f2;
   font-size: 13px;
   line-height: 1.4;
@@ -602,8 +737,8 @@ button {
   padding: 12px 14px;
   border: 0;
   border-radius: 14px;
-  background: #1f1f1f;
-  box-shadow: inset 0 0 0 1px #2e2e2e;
+  background: var(--glass-film);
+  box-shadow: inset 0 0 0 1px var(--glass-hairline);
   color: #f2f2f2;
   font: inherit;
   text-align: left;
@@ -612,7 +747,7 @@ button.pr-event {
   cursor: pointer;
 }
 button.pr-event:hover {
-  background: #262626;
+  background: rgba(255, 255, 255, 0.11);
 }
 button.pr-event:focus-visible {
   outline: 2px solid var(--accent);
@@ -633,4 +768,74 @@ button.pr-event:focus-visible {
 .pr-event-text small {
   color: #a8a8a8;
   font-size: 12px;
+}
+/* Glass, adjusted for the reader's own settings (apple-design §12/§14). */
+@media (prefers-reduced-transparency: reduce) {
+  .pr-input {
+    --tint: #1b1b1f;
+  }
+  .pr-input::before {
+    opacity: 0.45;
+  }
+}
+@media (prefers-contrast: more) {
+  .pr-input {
+    --tint: #101014;
+    box-shadow:
+      inset 0 0 0 1.5px rgba(255, 255, 255, 0.85),
+      inset 0 1px 1px rgba(255, 255, 255, 0.3);
+  }
+  .pr-input::after,
+  .pr-send::after {
+    opacity: 0;
+  }
+  .pr-send {
+    background: #4459f9;
+  }
+}
+
+/* Panes that float on the desktop (a nudge, the operator's bubble) carry the
+   same specular arc as the pill. The card keeps its rim as inset shadows: it
+   scrolls, and a pseudo-element would scroll with it. */
+.pr-nudge::after,
+.pr-op-box::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  pointer-events: none;
+  background: var(--glass-rim);
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+/* Real macOS glass is under the panes: keep its frosting visible. */
+.pr-root[data-lens="native"] .pr-card,
+.pr-root[data-lens="native"] .pr-nudge,
+.pr-root[data-lens="native"] .pr-op-box {
+  background: var(--glass-card-native);
+}
+@media (prefers-reduced-transparency: reduce) {
+  .pr-card,
+  .pr-nudge,
+  .pr-op-box,
+  .pr-root[data-lens="native"] .pr-card,
+  .pr-root[data-lens="native"] .pr-nudge,
+  .pr-root[data-lens="native"] .pr-op-box {
+    background: #1b1b1f;
+  }
+}
+@media (prefers-contrast: more) {
+  .pr-card,
+  .pr-nudge,
+  .pr-op-box {
+    background: #101014;
+    box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.85);
+  }
 }

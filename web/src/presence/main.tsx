@@ -5,29 +5,30 @@ import "@fontsource/space-grotesk/latin-400.css";
 import "@fontsource/space-grotesk/latin-500.css";
 import "@fontsource/ibm-plex-mono/latin-400.css";
 import { Liquid } from "liquid-gooey";
-import { ThinkingOrb } from "thinking-orbs";
-import type { OrbState } from "thinking-orbs";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { ArrowUp02Icon, AudioWave01Icon, Mail01Icon, StopIcon, VolumeHighIcon } from "@hugeicons/core-free-icons";
 import { VoiceRing, useMicrophone } from "voice-ring";
-import { AstridLogo, type EyeExpression } from "../components/AstridLogo";
+import type { Mood } from "../studio/faces";
+import { AstroNaut } from "./AstroNaut";
 import { listen, native, send, type Brief, type Incoming } from "./bridge";
+import { useLens } from "./glass";
 import "./presence.css";
 
-/** Runtime states → the docs' agent states (thinking orb + eye expression). */
-const looks: Record<string, { orb: OrbState; eyes: EyeExpression }> = {
-  working: { orb: "working", eyes: "working" },
-  searching: { orb: "searching", eyes: "searching" },
-  weaving: { orb: "weaving", eyes: "weaving" },
-  composing: { orb: "composing", eyes: "composing" },
-  listening: { orb: "listening", eyes: "listening" },
-  idle: { orb: "breathing", eyes: "idle" },
+/** Runtime states → the AstroNaut's mood: Astrid's face *is* the agent state
+ * (docs › AstroNauts). Working orbits, searching searches, reading syncs, writing
+ * calculates, listening hears. The mood animation is the mark system's own. */
+const moods: Record<string, Mood> = {
+  working: "orbiting",
+  searching: "searching",
+  weaving: "syncing",
+  composing: "calculating",
+  listening: "hearing",
+  idle: "idle",
 };
 
-/** How the operator's voice ring moves for each agent state, after the
- * thinking orbs: quick and turning while working, a fast sweep while
- * searching, slow and settled while weaving or composing, near still while
- * it waits on you. */
+/** How the operator's voice ring moves for each agent state, after its mood:
+ * quick and turning while working, a fast sweep while searching, slow and
+ * settled while weaving or composing, near still while it waits on you. */
 const ringMotion: Record<string, { calm: number; idle: number; spin: number }> = {
   working: { calm: 0.9, idle: 0.2, spin: 60 },
   searching: { calm: 0.7, idle: 0.15, spin: 140 },
@@ -36,6 +37,16 @@ const ringMotion: Record<string, { calm: number; idle: number; spin: number }> =
   listening: { calm: 0.25, idle: 0.12, spin: 8 },
   idle: { calm: 0.3, idle: 0.1, spin: 12 },
 };
+
+/** The liquid membrane's light (ADR 0033 amendment): a soft specular line along
+ * the top edge, a dark lip under it, and one ambient shadow so the glass floats
+ * over the desktop. The crisp rim arc is painted by presence.css on the pill. */
+const glassRim = [
+  "inset 0 1px 1.5px rgba(255,255,255,0.24)",
+  "inset 0 14px 22px -20px rgba(255,255,255,0.45)",
+  "inset 0 -12px 20px -16px rgba(0,0,0,0.3)",
+  "0 22px 40px -22px rgba(0,0,0,0.45)",
+].join(", ");
 
 /** Asks the host to read text aloud, showing Astrid as speaking straight
  * away so voice mode doesn't reopen the mic before her voice starts. */
@@ -126,6 +137,8 @@ function App() {
   const [canvasOpen, setCanvasOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
+  // "native": the host put real macOS glass under the surfaces (ADR 0033 amendment).
+  const [lens, setLens] = useState<"css" | "native">("css");
   const askRef = useRef<string | null>(null);
   const [speaking, setSpeaking] = useState(false);
   const speakerAnalyser = useRef(new HostAnalyser());
@@ -188,13 +201,24 @@ function App() {
           const next = { ask: askRef.current ?? "", text: m.text, brief: m.brief };
           // A drawing is its own answer: the canvas shows it, the panel stays
           // out of the way and only speaks the short reply.
-          if (!m.canvas) setAnswer(next);
-          else setAnswer(null);
+          if (!m.canvas) {
+            setAnswer(next);
+            setBeat("happy");
+          } else setAnswer(null);
           if (askedByVoice.current) speak(spoken(next));
           break;
         }
         case "canvas-open":
           setCanvasOpen(m.on);
+          break;
+        case "glass":
+          setLens(m.native ? "native" : "css");
+          break;
+        case "preview":
+          // Debug (ASTRID_ASK_PREVIEW): show the surface as if it had been opened.
+          setOpen(true);
+          setText(m.text);
+          if (m.ask && m.text.trim()) submitRef.current(m.text);
           break;
         case "operator-card": {
           setOpCard({ id: m.id, text: m.text, step: m.step, total: m.total, buttons: m.buttons });
@@ -311,6 +335,10 @@ function App() {
     return () => observer.disconnect();
   }, []);
 
+  // The glass under the input: the host's real lens where it has one, the
+  // stylesheet's own glass everywhere else.
+  useLens(root, open);
+
   speakingHint = setSpeaking;
   const speakingRef = useRef(speaking);
   speakingRef.current = speaking;
@@ -384,8 +412,15 @@ function App() {
   };
 
   // While an approval is open, Astrid is visibly waiting on you, whatever
-  // late runtime states arrive.
-  const look = approval ? looks.listening : looks[state.state] ?? looks.idle;
+  // late runtime states arrive. An answer lands as one happy beat, then she
+  // settles back — a beat, not a loop.
+  const [beat, setBeat] = useState<Mood | null>(null);
+  useEffect(() => {
+    if (!beat) return;
+    const done = setTimeout(() => setBeat(null), 1800);
+    return () => clearTimeout(done);
+  }, [beat]);
+  const mood: Mood = beat ?? (error || voice.error ? "error" : approval ? "waiting" : (moods[state.state] ?? "idle"));
   const label = approval ? "Waiting for you" : state.label;
   const busy = asking !== null;
 
@@ -421,7 +456,7 @@ function App() {
     // bubble appears only when Astrid has something to ask.
     const ring = speaking ? "speaking" : voice.listening ? "listening" : opCard ? "idle" : "processing";
     const motion = opCard ? ringMotion.listening : (ringMotion[state.state] ?? ringMotion.idle);
-    const eyes: EyeExpression = speaking ? "composing" : voice.listening ? "listening" : opCard ? "listening" : look.eyes;
+    const markMood: Mood = speaking ? "voice" : voice.listening ? "hearing" : opCard ? "waiting" : mood;
     return (
       <div className="pr-root pr-operator" ref={root}>
         <div className="pr-op-body" aria-hidden="true">
@@ -437,11 +472,11 @@ function App() {
             gradientSpin={motion.spin}
           />
           <span className="pr-op-mark">
-            <AstridLogo expression={eyes} />
+            <AstroNaut mood={markMood} size={46} />
           </span>
         </div>
         {opCard && (
-          <div className="pr-op-box" aria-live="polite">
+          <div className="pr-op-box" aria-live="polite" data-glass-pane>
             <p className="pr-op-text">{opCard.text}</p>
             <div className="pr-op-actions">
               {opCard.buttons.map((b, i) => (
@@ -471,7 +506,7 @@ function App() {
     return (
       <div className={`pr-root pr-collapsed${nudge ? " pr-nudging" : ""}`} ref={root}>
         {nudge && (
-          <div className="pr-nudge" role="status" aria-live="polite">
+          <div className="pr-nudge" role="status" aria-live="polite" data-glass-pane>
             <p>{nudge.text}</p>
             <div className="pr-op-actions">
               {nudge.buttons.map((b) => (
@@ -494,7 +529,7 @@ function App() {
           onPointerDown={drag.onPointerDown}
           onClick={drag.click(() => setOpen(true))}
         >
-          <AstridLogo animated tracking />
+          <AstroNaut size={52} tracking />
         </button>
       </div>
     );
@@ -514,9 +549,9 @@ function App() {
     return (
       <div className="pr-root pr-voice" ref={root}>
         {(approval || error || question || calendarEvent || (answer && !canvasOpen)) && (
-          <Liquid blur={8} contrast={20} fill="#151515" shadow="inset 0 0 0 1px #2a2a2a">
+          <Liquid blur={8} contrast={20} fill="var(--glass-fill)" shadow={glassRim}>
             <Liquid.Item transition="smooth">
-              <div className="pr-card" aria-live="polite">
+              <div className="pr-card" data-glass-pane aria-live="polite">
                 {question}
                 {calendarEvent && !busy && <EventCard event={calendarEvent} />}
                 {approval && <ApprovalCard approval={approval} onDecide={decide} />}
@@ -538,7 +573,7 @@ function App() {
             stream={ring === "listening" ? voice.stream : null}
             analyser={ring === "speaking" ? speakerAnalyser.current : voice.analyser.current}
             reduced={reduced}
-            eyes={ring === "processing" ? look.eyes : undefined}
+            mood={ring === "processing" ? mood : undefined}
             onMark={drag.click(leaveVoice)}
           />
           <p className="pr-voice-caption" aria-live="polite">
@@ -550,27 +585,26 @@ function App() {
   }
 
   return (
-    <div className="pr-root" ref={root}>
+    <div className="pr-root" data-lens={lens} ref={root}>
       {voice.listening && !busy ? (
         <VoiceHalo state="listening" stream={voice.stream} analyser={voice.analyser.current} reduced={reduced} />
       ) : speaking ? (
         <VoiceHalo state="speaking" stream={null} analyser={speakerAnalyser.current} reduced={reduced} />
       ) : null}
-      <Liquid blur={8} contrast={20} fill="#151515" shadow="inset 0 0 0 1px #2a2a2a">
+      <Liquid blur={8} contrast={20} fill="var(--glass-fill)" shadow={glassRim}>
         {voice.error && !busy && (
           <Liquid.Item transition="smooth">
-            <div className="pr-card">
+            <div className="pr-card" data-glass-pane>
               <p className="pr-error">{voice.error}</p>
             </div>
           </Liquid.Item>
         )}
         {(busy || answer || error || calendarEvent) && !voice.listening && (!canvasOpen || approval || error) && (
           <Liquid.Item transition="smooth">
-            <div className="pr-card" aria-live="polite">
+            <div className="pr-card" data-glass-pane aria-live="polite">
               {busy && (
                 <div className="pr-status pr-handle" onPointerDown={drag.onPointerDown}>
-                  <AstridLogo expression={look.eyes} />
-                  <ThinkingOrb state={look.orb} size={20} theme="dark" paused={reduced} />
+                  <AstroNaut mood={mood} size={26} />
                   <span>{label}</span>
                 </div>
               )}
@@ -593,6 +627,7 @@ function App() {
           <Liquid.Item transition="bouncy">
             <form
               className="pr-input"
+              data-glass-pane
               onSubmit={(e) => {
                 e.preventDefault();
                 submit();
@@ -605,7 +640,7 @@ function App() {
                 onPointerDown={drag.onPointerDown}
                 onClick={drag.click(() => setOpen(false))}
               >
-                {busy ? <AstridLogo expression={look.eyes} /> : <AstridLogo animated tracking />}
+                {busy ? <AstroNaut mood={mood} size={26} /> : <AstroNaut size={26} tracking />}
               </button>
               <input
                 ref={input}
@@ -782,17 +817,17 @@ function VoiceHalo({
   stream,
   analyser,
   reduced,
-  eyes,
+  mood,
   onMark,
 }: {
   state: "listening" | "speaking" | "processing" | "idle";
   stream: MediaStream | null;
   analyser: HostAnalyser;
   reduced: boolean;
-  eyes?: EyeExpression;
+  mood?: Mood;
   onMark?: () => void;
 }) {
-  const expression = eyes ?? (state === "speaking" ? "composing" : state === "idle" ? "idle" : "listening");
+  const shown: Mood = mood ?? (state === "speaking" ? "voice" : state === "idle" ? "idle" : "hearing");
   return (
     <div className="pr-listen-ring" aria-hidden={!onMark}>
       <VoiceRing
@@ -805,11 +840,11 @@ function VoiceHalo({
       />
       {onMark ? (
         <button type="button" className="pr-listen-mark pr-listen-exit" aria-label="Leave voice mode" title="Back to typing" onClick={onMark}>
-          <AstridLogo expression={expression} />
+          <AstroNaut mood={shown} size={40} />
         </button>
       ) : (
         <span className="pr-listen-mark">
-          <AstridLogo expression={expression} />
+          <AstroNaut mood={shown} size={40} />
         </span>
       )}
     </div>

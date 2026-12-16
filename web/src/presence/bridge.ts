@@ -48,7 +48,11 @@ export type Incoming =
       calendar: string | null;
       account: string | null;
       url: string | null;
-    };
+    }
+  // ADR 0033 amendment: the host's real glass lens is up behind the input, and
+  // (debug only, ASTRID_ASK_PREVIEW) the surface is asked to open for a capture.
+  | { type: "glass"; native?: boolean }
+  | { type: "preview"; text: string; ask?: boolean };
 
 export type Outgoing =
   | { type: "ask"; text: string }
@@ -62,6 +66,14 @@ export type Outgoing =
   | { type: "speak-stop" }
   | { type: "open"; url: string }
   | { type: "size"; width: number; height: number }
+  // ADR 0033 amendment: where the glass panes are (the input pill, the answer
+  // card, a nudge), so the host can lay its lens underneath them. Page points,
+  // sent on layout change only, never per frame.
+  | {
+      type: "glass";
+      on: boolean;
+      panes?: { x: number; y: number; width: number; height: number; radius: number }[];
+    }
   | { type: "drag"; dx: number; dy: number }
   | { type: "drag-start" }
   | { type: "expanded"; expanded: boolean };

@@ -1,0 +1,14 @@
+{
+  "$schema": "astrid/mark@1",
+  "name": "Astrid",
+  "mood": "idle",
+  "form": "classic",
+  "corners": "curved",
+  "fluffy": false,
+  "shape": "dual",
+  "top": "4459F9, 1A32EC, 4459F9",
+  "bottom": "4459F9, 1A32EC, 4459F9",
+  "eyes": "00F7D5",
+  "middle": "121212",
+  "ground": null
+}
