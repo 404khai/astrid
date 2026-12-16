@@ -355,7 +355,7 @@ button {
   width: fit-content;
   max-width: var(--stack-w);
 }
-.pr-capsule-field[data-typing] {
+.pr-input-zone[data-typing] {
   --field-slack: 44px;
 }
 /* The union: pill ∪ neck ∪ button, blurred and alpha-contrasted into one body so
@@ -373,7 +373,7 @@ button {
   opacity: 0;
 }
 .pr-input-zone[data-ready] .pr-union {
-  animation: pr-union-let-go 0.14s ease 0.42s forwards;
+  animation: pr-union-let-go 0.14s ease 0.42s both;
 }
 @keyframes pr-union-let-go {
   from {
@@ -500,10 +500,10 @@ button {
 
 /* With a line in it the mic is gone, so the pill keeps only the caret's air
    and hugs the text: 42 px of slack instead of the mic's 74. */
-.pr-capsule-field[data-typing] .pr-input {
+.pr-input-zone[data-typing] .pr-input {
   padding-right: 14px;
 }
-.pr-capsule-field[data-typing] {
+.pr-input-zone[data-typing] {
   --field-slack: 44px;
 }
 
@@ -991,6 +991,19 @@ button {
   }
   .pr-capsule-field {
     transition: none;
+  }
+  /* The separation's membrane and travel are decoration: the control simply
+     appears where it belongs. */
+  .pr-union {
+    display: none;
+  }
+  .pr-send,
+  .pr-input-zone[data-ready] .pr-send {
+    transition: none;
+    transform: none;
+  }
+  .pr-neck-gleam {
+    display: none;
   }
   .pr-pop,
   .pr-check,
