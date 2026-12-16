@@ -149,3 +149,29 @@ holding what was said.
   the field, the substance and the buttons.
 - Nudges hang under tier two, on the same axis, and are glass panes too, so a
   bubble raised while the capsule is shut still gets the host's lens.
+
+### Amendment 2026-12-16 (third): one avatar, the ramp, no stacked seams
+
+Khai: "the floating avatar should still be the one speaking with the voice ring,
+why 2 avatars?", "on launch: the avatar, and under it a liquid-glass capsule that
+simply reads Ask Astrid. Clicking that capsule turns it into the text field", and
+"the surface is opaque black at the top and fades into translucent glass toward
+the bottom … not a black rectangle with a blur under it".
+
+- **Exactly one AstroNaut.** The mark is drawn once, floating above the stack; it
+  is also the figure that listens and speaks, and the voice ring wraps *it*
+  (`--pr-ring`, 116 px, absolutely centred so the stack never moves). No mark
+  inside the field, the state pill or any card.
+- **Launch, then ask.** Shut, the capsule is a single liquid-glass object
+  reading "Ask Astrid"; pressing it (or the avatar) swaps its content for the
+  text field — the same capsule, same place, no second object and no jump.
+- **"Black to glass" is a ramp, not a box.** Each surface's background is a
+  vertical gradient — a solid slab at the top, opening to the wallpaper at the
+  bottom over the host's lens (`--glass-ramp`, `--glass-ramp-body`, and their
+  `-native` variants that let more glass through). One continuous material: the
+  top reads as ink, the bottom as glass.
+- **No stacked seams.** The field inside the capsule paints no surface of its
+  own (only the goo's faint field film); a panel that sits *on* a capsule is one
+  white film plus one hairline; the specular rim is a single inset line. Where
+  two translucent layers used to multiply along an edge, one of them was
+  dropped.

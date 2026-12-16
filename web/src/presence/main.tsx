@@ -566,15 +566,31 @@ function App() {
           to open or close the field. Her mood is the agent state — listening and
           speaking are moods (`hearing`, `voice`), so the field's halo would only
           be a second figure over a composition that already says it. */}
-      <button
-        type="button"
-        className="pr-avatar"
+      <div className="pr-avatar-wrap">
+        {/* The one avatar carries the voice ring: it is the same figure that
+            listens and speaks, never a second mark over the stack. */}
+        {(voice.listening || speaking) && (
+          <div className="pr-ring" aria-hidden="true">
+            <VoiceRing
+              size={116}
+              theme="dark"
+              state={voice.listening ? "listening" : "speaking"}
+              stream={voice.listening ? voice.stream : null}
+              analyser={(voice.listening ? voice.analyser.current : speakerAnalyser.current) as unknown as AnalyserNode}
+              paused={reduced}
+            />
+          </div>
+        )}
+        <button
+          type="button"
+          className="pr-avatar"
         aria-label={open ? "Close (drag to move)" : "Ask Astrid (drag to move)"}
         onPointerDown={drag.onPointerDown}
         onClick={drag.click(() => setOpen(!open))}
       >
-        <AstroNaut mood={mood} size={56} tracking={!open && !busy} />
-      </button>
+          <AstroNaut mood={mood} size={56} tracking={!open && !busy} />
+        </button>
+      </div>
       <div className={`pr-capsule${busy ? " pr-capsule-state" : ""}`} data-glass-pane>
         {busy ? (
           <div className="pr-state pr-handle" onPointerDown={drag.onPointerDown} aria-live="polite">
@@ -589,6 +605,10 @@ function App() {
               <HugeiconsIcon icon={StopIcon} size={14} strokeWidth={2} />
             </button>
           </div>
+        ) : !open ? (
+          <button type="button" className="pr-open" onClick={() => setOpen(true)}>
+            Ask Astrid
+          </button>
         ) : (
           <Liquid blur={8} contrast={20} fill="var(--glass-field)" shadow={glassRim}>
             <div className="pr-input-row">
@@ -603,9 +623,7 @@ function App() {
                   <input
                     ref={input}
                     value={text}
-                    placeholder={
-                      voice.listening ? "Listening…" : open ? "Ask anything, or tell me what to do on screen…" : "Ask Astrid"
-                    }
+                    placeholder={voice.listening ? "Listening…" : "Ask anything, or tell me what to do on screen…"}
                     onChange={(e) => {
                       setText(e.target.value);
                       if (!e.target.value.trim()) dictated.current = false;

@@ -16,10 +16,14 @@
   --glass-fill: rgba(13, 14, 18, 0.32);
   --glass-tint: rgba(17, 18, 24, 0.55);
   --glass-tint-native: rgba(13, 14, 20, 0.44);
-  /* Cards: the same material as the pill, heavier, because they carry text.
-     Over real glass the host's lens does the frosting, so the tint lets go. */
-  --glass-card: rgba(18, 19, 25, 0.84);
-  --glass-card-native: rgba(16, 17, 23, 0.5);
+  /* "Black to glass" (Khai's Music mini-player): one ramp per surface, a solid
+     slab at the top that opens to the desktop at the bottom. `-native` lets
+     more of the host's glass through; `-body` keeps more ink behind when the
+     surface carries a lot of text. */
+  --glass-ramp: linear-gradient(180deg, #08080b 0%, #08080b 30%, rgba(9, 10, 14, 0.88) 62%, rgba(11, 12, 17, 0.52) 100%);
+  --glass-ramp-native: linear-gradient(180deg, #06060a 0%, #06060a 26%, rgba(7, 8, 12, 0.84) 58%, rgba(9, 10, 15, 0.34) 100%);
+  --glass-ramp-body: linear-gradient(180deg, #08080b 0%, #08080b 26%, rgba(9, 10, 14, 0.9) 64%, rgba(11, 12, 17, 0.66) 100%);
+  --glass-ramp-body-native: linear-gradient(180deg, #06060a 0%, #06060a 24%, rgba(7, 8, 12, 0.88) 60%, rgba(9, 10, 15, 0.5) 100%);
   /* One gutter for the status row, the ask line, the cards and the input row:
      everything in the column starts on the same axis. */
   --gutter: 18px;
@@ -27,7 +31,7 @@
      translucent surface. */
   --glass-film: rgba(255, 255, 255, 0.06);
   /* The input field's own film inside the capsule (the goo paints this). */
-  --glass-field: rgba(255, 255, 255, 0.07);
+  --glass-field: rgba(255, 255, 255, 0.05);
   --glass-hairline: rgba(255, 255, 255, 0.1);
   --line: rgba(255, 255, 255, 0.1);
   --glass-rim: conic-gradient(
@@ -73,8 +77,25 @@ button {
   flex-direction: column;
   align-items: center;
   gap: 8px;
-  padding: 10px 14px 14px;
+  /* Room for the voice ring, which wraps the avatar without moving the stack. */
+  padding: 30px 14px 14px;
   box-sizing: border-box;
+}
+.pr-avatar-wrap {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 68px;
+  height: 58px;
+}
+.pr-ring {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 116px;
+  height: 116px;
+  margin: -58px 0 0 -58px;
+  pointer-events: none;
 }
 .pr-avatar {
   position: relative;
@@ -115,18 +136,35 @@ button {
   width: 404px;
   box-sizing: border-box;
   border-radius: 26px;
-  background: var(--tint, var(--glass-tint));
+  /* "Black to glass" (Khai's Music mini-player): one material that is a solid
+     slab at the top and lets the desktop through at the bottom. A ramp over the
+     lens, not a black box with a blur under it. */
+  background: var(--glass-ramp);
   box-shadow:
-    inset 0 1px 1px rgba(255, 255, 255, 0.26),
-    inset 0 -10px 18px -14px rgba(0, 0, 0, 0.34),
-    inset 0 10px 18px -16px rgba(255, 255, 255, 0.45);
+    inset 0 1px 1px rgba(255, 255, 255, 0.22),
+    inset 0 -10px 18px -14px rgba(0, 0, 0, 0.3);
 }
 .pr-root[data-lens="native"] .pr-capsule {
-  --tint: var(--glass-tint-native);
+  background: var(--glass-ramp-native);
 }
 /* While she works the capsule is a state pill: only as wide as its word. */
 .pr-capsule-state {
   width: max-content;
+}
+/* Shut, the capsule is the invitation: the same object, one word in it. */
+.pr-open {
+  display: block;
+  width: 100%;
+  height: 44px;
+  padding: 0 16px;
+  border-radius: 22px;
+  text-align: left;
+  font: 400 15px/22px var(--sans);
+  color: rgba(244, 244, 246, 0.72);
+}
+.pr-open:focus-visible {
+  outline: 2px solid var(--eye);
+  outline-offset: 2px;
 }
 /* Shut, it is only the field: a small capsule under the avatar. */
 .pr-closed .pr-capsule {
@@ -173,13 +211,13 @@ button {
   margin-top: 6px;
   box-sizing: border-box;
   border-radius: 26px;
-  background: var(--glass-card);
+  background: var(--glass-ramp-body);
   box-shadow:
     inset 0 1px 1px rgba(255, 255, 255, 0.2),
-    inset 0 -10px 18px -14px rgba(0, 0, 0, 0.32);
+    inset 0 -10px 18px -14px rgba(0, 0, 0, 0.3);
 }
 .pr-root[data-lens="native"] .pr-substance {
-  background: var(--glass-card-native);
+  background: var(--glass-ramp-body-native);
 }
 
 /* Input row: the field, plus the send button that springs out of its edge. */
@@ -244,15 +282,6 @@ button {
     linear-gradient(#000 0 0) content-box,
     linear-gradient(#000 0 0);
   mask-composite: exclude;
-}
-.pr-input-mark {
-  display: grid;
-  place-items: center;
-  flex: none;
-}
-.pr-input-mark .astrid-logo {
-  width: 26px;
-  height: 21px;
 }
 /* Vibrancy: over glass, ink needs a touch more weight than it does on a solid
    card, not a flat mid-grey (apple-design §12). */
@@ -724,7 +753,7 @@ button {
   padding: 9px 13px 11px;
   border-radius: 4px 16px 16px 16px;
   position: relative;
-  background: var(--glass-card);
+  background: var(--glass-ramp-body);
   box-shadow:
     inset 0 1px 1px rgba(255, 255, 255, 0.2),
     inset 0 -10px 18px -14px rgba(0, 0, 0, 0.32),
@@ -774,7 +803,7 @@ button {
   padding: 12px 14px;
   border-radius: 16px 16px 4px 16px;
   position: relative;
-  background: var(--glass-card);
+  background: var(--glass-ramp-body);
   box-shadow:
     inset 0 1px 1px rgba(255, 255, 255, 0.2),
     inset 0 -10px 18px -14px rgba(0, 0, 0, 0.32),
@@ -879,7 +908,7 @@ button.pr-event:focus-visible {
    only padding inside the substance capsule, so it paints nothing of its own. */
 .pr-root[data-lens="native"] .pr-nudge,
 .pr-root[data-lens="native"] .pr-op-box {
-  background: var(--glass-card-native);
+  background: var(--glass-ramp-body-native);
 }
 @media (prefers-reduced-transparency: reduce) {
   .pr-capsule,
