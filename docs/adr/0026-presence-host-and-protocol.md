@@ -142,3 +142,20 @@ visible". Two additive v1 fields; nothing existing changes meaning.
   `--no-intro`; a running wave is not restarted. The once-per-launch intro is
   unchanged. The wave panel belongs to the host process, so ADR 0027 captures
   exclude it like the rest of the overlay.
+
+## Amendment 2026-12-16: the intro pulse wears Astrid's own colours (agent's call pending maintainer review)
+
+Khai: "the intro colour pulse goes Astrid-blue … the mark's `4459F9`/`1A32EC`
+with a violet partner, like the pulse on that site."
+
+- **One palette, hers.** `DistortionWavePalette.astrid` — the mark's `#4459F9`
+  and `#1A32EC` with a violet partner (`#7C60FF`), an ice-blue (`#84A8FF`) and an
+  indigo (`#603CE6`) between them; a soft violet fringe ahead
+  (`#B29CFF`) and a deep indigo one behind (`#141A96`). The vendored wave's
+  multi-colour `.colorful` palette is untouched and still available; the intro
+  and the on-demand `wave` event both ask for `.astrid`.
+- **Shape and timing unchanged.** Rise, durations, easing, the reduced-motion
+  skip and the `--no-intro` opt-out are the vendored behaviour, as is the
+  single-band-once-per-launch rule. Only colour changes: the sparks are white
+  dots and take their light from the band, so no per-spark colours needed
+  editing.

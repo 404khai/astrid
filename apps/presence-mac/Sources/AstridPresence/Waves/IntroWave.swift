@@ -94,6 +94,9 @@ final class IntroWave {
         var style = DistortionWaveStyle.vertical
         // A Mac display's corners are far tighter than a phone's.
         style.cornerRadius = 12
+        // Astrid's own blues and violets (ADR 0026 amendment), not the
+        // multi-colour pulse the vendored wave shipped with.
+        style.palette = .astrid
         self.style = style
         size = screen.frame.size
         // The wave opens from a pill at the bottom middle, as from a button there.
@@ -232,6 +235,7 @@ final class IntroWave {
         let pipeline = try device.makeRenderPipelineState(descriptor: descriptor)
         var style = DistortionWaveStyle.vertical
         style.cornerRadius = 12
+        style.palette = .astrid
         let source = CGRect(x: size.width / 2 - 130, y: size.height - 92, width: 260, height: 48)
         let particles = (0..<style.particleCount).map { WaveParticle(index: $0, style: style) }
         let w = Int(size.width), h = Int(size.height)

@@ -238,3 +238,57 @@ playful … gorditas, freckle face, chewy".
   row is done, instead of an empty radio ring.
 - Gradient text is only ever on short, large-enough runs (15–17 px display);
   if it ever reads muddy at a smaller size the fallback is one solid warm tone.
+
+### Amendment 2026-12-16 (fifth): the field's own lens, a button that lets go, and a shimmering state
+
+Khai: "typing is not smooth, and the send button lost its fluid separation … the
+Apple liquid-glass behaviour where a control detaches from the pill and settles
+beside it"; and, on the glass technique, "build on Aave's approach, not the
+WebGL2 library"; and "while she is working, the state text shimmers left to
+right".
+
+- **Where the typing cost actually was.** Measured, not guessed. The page's own
+  work was already small (2.3 ms of script + layout + style per keystroke, no long
+  tasks); the stall was the host. Every keystroke changed the pill's inline
+  width, and `glass.ts` observed inline styles, so each character forced a
+  layout read and a `glass` message — 30 per sentence — and the host re-rendered
+  real `NSGlassEffectView` glass for each one. Now: the pill's width is measured
+  with `canvas.measureText` (no hidden element, no layout read, no React render
+  per keystroke), pane reports are throttled to one per 120 ms with a trailing
+  send and dropped when the rects repeat, panes are watched directly so the
+  lens does follow the pill, and inline styles are no longer observed (which
+  also stops the pointer highlight from flooding the host). Same sentence: 7
+  glass messages instead of 30, 3.02 ms per keystroke worst case instead of
+  3.64 ms, zero long tasks.
+- **Aave's lens, in our own code.** `web/src/presence/lens.ts` generates a
+  displacement map from the capsule's own shape — red is the horizontal push,
+  green the vertical, neutral (128,128) wherever the glass is flat, and the bend
+  confined to the edge by `depth` (≈16 px) and `curvature` (1.5) so the pill
+  reads as a lens rather than a puddle. `LensLayer.tsx` applies it with one
+  `<feDisplacementMap>` over the pill's own light (the catch-light and the
+  pointer's pool), plus a `chroma` fringe pass at 1.2× the splay and a
+  low-alpha colour split. Parameters: `splay` 12 px, `lanes` 1 map per shape.
+  The map is rebuilt only when the shape settles (opening, closing, or 140 ms
+  after the last resize), because reshaping is the expensive half of the
+  technique; moving is cheap. The map's URL carries the shape, so WebKit never
+  serves a cached filter for a map that changed underneath it.
+- **What the lens can and cannot do here.** A page cannot sample the desktop
+  behind its own panel, so the refraction of the wallpaper stays the host's
+  `NSGlassEffectView`; this filter bends the light the page owns (the pill's rim,
+  catch-light and colour split). The WebGL2 library
+  (`bilalgursen/liquid-glass`) was considered and rejected for now: it needs a
+  renderer and WebGL2 in the WKWebView and cannot bend the DOM the capsule
+  actually contains, which is a live `<input>`. It stays the fallback for
+  surfaces SVG filters cannot touch (video, canvas).
+- **The send button lets go.** The pill and the send control sit in one
+  `liquid-gooey` group, and the button travels 58 px — from inside the pill's
+  right end, where the mic sits, out to a 14 px gap beside it — on a bouncy
+  spring as soon as there is something to send. The goo bridges the gap while it
+  moves and lets go when it settles, so the control arrives as its own glass
+  object instead of appearing in a slot.
+- **The state word shimmers.** While she works, the label is one bright band from
+  the voice ring's spectrum (`#e6edff` through the label's own `#aab0c0`) sweeping
+  left to right on a 2.6 s loop, painted as gradient-clipped text so only the
+  paint changes — no layout. It stops with the state, holds a still and fully
+  legible word under Reduce Motion (`.pr-still`), and pauses when the web view
+  reports itself hidden (`.pr-asleep`).
