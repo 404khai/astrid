@@ -175,3 +175,66 @@ the bottom … not a black rectangle with a blur under it".
   white film plus one hairline; the specular rim is a single inset line. Where
   two translucent layers used to multiply along an edge, one of them was
   dropped.
+
+### Amendment 2026-12-16 (fourth): width discipline, the red stop, a playful brief
+
+Khai on the brief render: "the stack is ragged (the ask capsule is wider than the
+brief card beneath it, and there is a visible squared ghost behind the capsule's
+right edge bleeding over the card top), and the brief reads corporate — mono
+kickers, one bold headline, everything else the same weight"; "the input capsule's
+width grows as he types"; "reds that curve into warm pinks"; and "numbering and
+brief can be gradient text (colors of the voice ring) do it tastefully right, even
+playful … gorditas, freckle face, chewy".
+
+- **Material: plain liquid glass, one layer (supersedes the ramp-everywhere
+  instruction above).** Khai: "use plain liquid glass for the UI … the ramp is
+  causing the layered overlaps he keeps seeing, so strip it from every surface:
+  one material, one layer, one tint, one rim — no gradient-over-lens, no white
+  film over a ramp, no double translucency anywhere." So: `--glass` is the one
+  smoked tint, `--glass-blur` the one lens (`blur(20px) saturate(150%)
+  brightness(0.62)`), one inset top highlight, one inset hairline. Over the
+  host's real lens the page adds only `--glass-native` (a 20 % tint) and no
+  second blur — the lens the host lays down is the only one. The state pill and
+  the substance capsule are *the same glass at the same opacity*; the field,
+  nudges and the operator bubble use it too.
+- **Black to glass survives in exactly one place: the shut invitation.** The
+  "Ask Astrid" capsule is the object Khai named ("the black to glass box") and
+  the one surface that is empty with a single word on it, so the solid slab at
+  the top that opens to the glass at the bottom reads as depth rather than as a
+  second layer — the host's lens shows *through* the ramp's lower stops rather
+  than sitting under a separate box. Every other surface is plain glass.
+- **One width, one gutter.** `--stack-w` (404 px) is the stack's width; the
+  substance capsule sits on it and nothing above it may be wider. Shut, the
+  capsule hugs its word (`width: fit-content`), at the THINKING pill's
+  size rather than a fixed 268 px.
+- **The open capsule *is* the field.** The field fills the capsule edge to edge
+  and the goo paints the same rounded shape on top, so there is no rectangle of
+  capsule left over beside a narrower pill — that leftover frame was the squared
+  ghost Khai saw behind the pill's right edge. The send control sits in the slot
+  the mic vacates (absolutely positioned at the field's right end) instead of
+  taking layout width, so the field can be the whole capsule.
+- **The field grows with the line you type.** `.pr-measure` mirrors the text in
+  the field's own type off-flow; the capsule's width is
+  `clamp(300px, mirror + 80px, --stack-w)` — 80 px covering both insets and the
+  caret's slack — with a 220 ms `cubic-bezier(0.32, 0.72, 0, 1)` width
+  transition (none under Reduce Motion). Past the stack width the line scrolls
+  inside, with the send control clear of the caret. While the field is open the
+  page keeps the stack's width (`.pr-expanded`), so widening never resizes the
+  panel and never moves the avatar above it.
+- **Energy, not a warning.** The stop control is a token pair —
+  `--stop-from #E5443B` curving to `--stop-to #FF7C9B` (Google's AI-era reds) —
+  painted as a 140° gradient with a white glyph, an inset top highlight and a
+  warm drop shadow; its focus ring is white offset plus a warm halo so it reads
+  on glass over light and dark wallpaper alike.
+- **Three voices in the brief, one playful face.** `@fontsource/gorditas` (400,
+  the only weight loaded) is the display face, restricted to numerals and
+  one-word accents; `--spectrum` samples the voice ring's own stop table and is
+  painted as gradient text on the update numerals and the section kickers only;
+  the headline stays Space Grotesk 500 tight; body copy stays Space Grotesk 400
+  with generous leading; labels stay IBM Plex Mono. The eyebrow's accent blue was
+  dropped for `--muted` so the spectrum owns the colour in the card.
+- **A check you can read as a check.** The to-do affordance is an 18 px squircle
+  holding a faint tick that lands, fills and loses its strike-through when the
+  row is done, instead of an empty radio ring.
+- Gradient text is only ever on short, large-enough runs (15–17 px display);
+  if it ever reads muddy at a smaller size the fallback is one solid warm tone.

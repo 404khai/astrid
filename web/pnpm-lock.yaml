@@ -11,6 +11,9 @@ importers:
       '@bible-strong/avatar-web':
         specifier: 1.0.1
         version: 1.0.1
+      '@fontsource/gorditas':
+        specifier: 5.3.1
+        version: 5.3.1
       '@fontsource/ibm-plex-mono':
         specifier: ^5.2.7
         version: 5.3.0
@@ -357,6 +360,9 @@ packages:
     engines: {node: '>=18'}
     cpu: [x64]
     os: [win32]
+
+  '@fontsource/gorditas@5.3.1':
+    resolution: {integrity: sha512-IBlXvkwf5etN8jePJP+vDfNSPNK9sgPDd7sYrWoNHiikHd58CypcRwRsQaVPk7x1x2CYqRceLd0219XU5z23oA==}
 
   '@fontsource/ibm-plex-mono@5.3.0':
     resolution: {integrity: sha512-eTgnZjZEGk1QtD3ZstF+Vclo2HLAni8YMy34/DxllwZvyz1lR/1RF/xTiAquOBO7MvqBx8D2Ig2WCPMVfdZu7Q==}
@@ -1331,6 +1337,8 @@ snapshots:
 
   '@esbuild/win32-x64@0.28.2':
     optional: true
+
+  '@fontsource/gorditas@5.3.1': {}
 
   '@fontsource/ibm-plex-mono@5.3.0': {}
 

@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client";
 import "@fontsource/space-grotesk/latin-400.css";
 import "@fontsource/space-grotesk/latin-500.css";
 import "@fontsource/ibm-plex-mono/latin-400.css";
+import "@fontsource/gorditas/latin-400.css";
 import { Liquid } from "liquid-gooey";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { ArrowUp02Icon, AudioWave01Icon, Mail01Icon, StopIcon, VolumeHighIcon } from "@hugeicons/core-free-icons";
@@ -406,6 +407,29 @@ function App() {
   const submitRef = useRef(submit);
   submitRef.current = submit;
 
+  // The field is a capsule that grows with the line you are typing: measured
+  // against a hidden mirror of the same text in the same face, clamped between
+  // a small pill and the stack's width (Khai's detail pass). The panel is
+  // already at full width while open, so this moves nothing above it.
+  const mirror = useRef<HTMLSpanElement>(null);
+  const [line, setLine] = useState(0);
+  useLayoutEffect(() => {
+    const el = mirror.current;
+    if (!el) return;
+    setLine(Math.ceil(el.getBoundingClientRect().width));
+  }, [text, open]);
+  // A web font can land after the first measure; take the width again once it
+  // has, so a line already typed is never measured in the fallback face.
+  useEffect(() => {
+    let live = true;
+    document.fonts?.ready.then(() => {
+      if (live && mirror.current) setLine(Math.ceil(mirror.current.getBoundingClientRect().width));
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
+
   const decide = (approve: boolean) => {
     if (!approval) return;
     send({ type: "approve", id: approval.id, approve });
@@ -561,7 +585,12 @@ function App() {
   const substance =
     busy || answer || error || voice.error || calendarEvent || approval || !!question;
   return (
-    <div className={`pr-root${open ? "" : " pr-closed"}`} data-lens={lens} ref={root}>
+    <div className={`pr-root${open ? " pr-expanded" : " pr-closed"}`} data-lens={lens} ref={root}>
+      {/* Measured only: the same text in the field's own type, off the flow, so
+          an empty field rests at the pill's minimum width. */}
+      <span className="pr-measure" ref={mirror} aria-hidden="true">
+        {text}
+      </span>
       {/* The avatar is the anchor and the face: drag it to move Astrid, press it
           to open or close the field. Her mood is the agent state — listening and
           speaking are moods (`hearing`, `voice`), so the field's halo would only
@@ -591,7 +620,11 @@ function App() {
           <AstroNaut mood={mood} size={56} tracking={!open && !busy} />
         </button>
       </div>
-      <div className={`pr-capsule${busy ? " pr-capsule-state" : ""}`} data-glass-pane>
+      <div
+        className={`pr-capsule${busy ? " pr-capsule-state" : ""}${open && !busy ? " pr-capsule-field" : ""}`}
+        style={open && !busy ? { ["--line-w" as string]: `${line}px` } : undefined}
+        data-glass-pane
+      >
         {busy ? (
           <div className="pr-state pr-handle" onPointerDown={drag.onPointerDown} aria-live="polite">
             <span>{label}</span>
@@ -623,7 +656,7 @@ function App() {
                   <input
                     ref={input}
                     value={text}
-                    placeholder={voice.listening ? "Listening…" : "Ask anything, or tell me what to do on screen…"}
+                    placeholder={voice.listening ? "Listening…" : "Ask or tell me what to do…"}
                     onChange={(e) => {
                       setText(e.target.value);
                       if (!e.target.value.trim()) dictated.current = false;
@@ -980,9 +1013,21 @@ function AnswerView({ answer, speaking, onSpeak }: { answer: Answer; speaking: b
                 <button
                   type="button"
                   className="pr-check"
+                  aria-pressed={done.has(i)}
                   aria-label={done.has(i) ? "Mark not done" : "Mark done"}
                   onClick={() => setDone((d) => new Set(d.has(i) ? [...d].filter((x) => x !== i) : [...d, i]))}
-                />
+                >
+                  <svg viewBox="0 0 12 12" aria-hidden="true">
+                    <path
+                      d="M2.4 6.3 4.8 8.7 9.6 3.5"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                </button>
                 <span>{t.text}</span>
                 {t.source != null && <SourceBadge id={t.source} source={sources.get(t.source)} />}
               </li>
