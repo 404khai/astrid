@@ -247,7 +247,8 @@ function AstroNauts() {
       <Section index={1} eyebrow="02 / FORMAT" title="An AstroNaut is a mark">
         <p className="doc-text">
           An AstroNaut is one <code>astrid/mark@1</code> JSON object: <code>name</code>, <code>mood</code>,{" "}
-          <code>form</code>, <code>corners</code>, <code>shape</code>, the <code>top</code> and{" "}
+          <code>form</code>, <code>corners</code>, <code>eyeCorners</code> for rounded eyes,{" "}
+          <code>shape</code>, the <code>top</code> and{" "}
           <code>bottom</code> arch stops, <code>eyes</code>, <code>middle</code> and <code>ground</code>.
           Colours are hex stops like <code>"F94447, EC1A1D, F94447"</code>. The desktop app reads one
           mark, a list of marks, or <code>{"{ \"marks\": [...] }"}</code>, and draws it live with its

@@ -24,10 +24,28 @@ export interface Eye { kind?: EyeKind; beam?: number; ghost?: Eye[]; slices?: nu
 export interface Face { L: Eye; R: Eye }
 
 const r = (n: number) => Math.round(n * 10) / 10;
-const poly = (pts: [number, number][]) => "M" + pts.map(([x, y]) => `${r(x)} ${r(y)}`).join("L") + "Z";
-const rect = (x0: number, y0: number, x1: number, y1: number) => poly([[x0, y0], [x1, y0], [x1, y1], [x0, y1]]);
+/**
+ * A closed polygon. With `radius`, every corner turns through a quarter arc, clamped to half of the
+ * shorter neighbouring edge so small parts (dots, bars, glyph strokes) round off to their own size.
+ */
+const poly = (pts: [number, number][], radius = 0) => {
+  if (radius <= 0) return "M" + pts.map(([x, y]) => `${r(x)} ${r(y)}`).join("L") + "Z";
+  const n = pts.length;
+  let d = "";
+  pts.forEach((c, i) => {
+    const a = pts[(i - 1 + n) % n], b = pts[(i + 1) % n];
+    const la = Math.hypot(a[0] - c[0], a[1] - c[1]), lb = Math.hypot(b[0] - c[0], b[1] - c[1]);
+    const k = Math.min(radius, la / 2, lb / 2);
+    if (!k) { d += `${i ? "L" : "M"}${r(c[0])} ${r(c[1])}`; return; }
+    const p1: [number, number] = [c[0] + ((a[0] - c[0]) / la) * k, c[1] + ((a[1] - c[1]) / la) * k];
+    const p2: [number, number] = [c[0] + ((b[0] - c[0]) / lb) * k, c[1] + ((b[1] - c[1]) / lb) * k];
+    d += `${i ? "L" : "M"}${r(p1[0])} ${r(p1[1])}Q${r(c[0])} ${r(c[1])} ${r(p2[0])} ${r(p2[1])}`;
+  });
+  return d + "Z";
+};
+const rect = (x0: number, y0: number, x1: number, y1: number, radius = 0) => poly([[x0, y0], [x1, y0], [x1, y1], [x0, y1]], radius);
 /** A polyline drawn as a band k thick, as one outline. */
-function stroke(pts: [number, number][], k: number) {
+function stroke(pts: [number, number][], k: number, radius = 0) {
   const side = (sgn: number) => pts.map((p, i) => {
     const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)];
     const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy);
@@ -36,13 +54,17 @@ function stroke(pts: [number, number][], k: number) {
   return poly([...side(1), ...side(-1).reverse()]);
 }
 /** A plus as one outline (so evenodd fill leaves no hole where the bars cross), optionally turned. */
-function cross(cx: number, cy: number, a: number, k: number, turn = 0) {
+function cross(cx: number, cy: number, a: number, k: number, turn = 0, radius = 0) {
   const pts: [number, number][] = [[-k, -a], [k, -a], [k, -k], [a, -k], [a, k], [k, k], [k, a], [-k, a], [-k, k], [-a, k], [-a, -k], [-k, -k]];
   const c = Math.cos(turn), s = Math.sin(turn);
-  return poly(pts.map(([x, y]) => [cx + x * c - y * s, cy + x * s + y * c]));
+  return poly(pts.map(([x, y]) => [cx + x * c - y * s, cy + x * s + y * c]), radius);
 }
 
-export function eyePath(side: "L" | "R", e: Eye): string {
+/**
+ * One eye's outline. `corner` rounds every corner of the shape (the mark's curved radius), so block eyes
+ * read as rounded lenses and glyph eyes soften with them; 0 leaves the artwork's own corners.
+ */
+export function eyePath(side: "L" | "R", e: Eye, corner = 0): string {
   const w = W * (e.sx ?? 1), h = H * (e.sy ?? 1);
   const cx = CX[side] + (e.dx ?? 0) * W, cy = CY + (e.dy ?? 0) * H;
   const x0 = cx - w / 2, x1 = cx + w / 2, y0 = cy - h / 2, y1 = cy + h / 2;
@@ -52,23 +74,23 @@ export function eyePath(side: "L" | "R", e: Eye): string {
   const [bl, br] = side === "L" ? [bo, bi] : [bi, bo];
   const t = 16; // stroke-ish thickness for line shapes
   switch (e.kind ?? "block") {
-    case "block": return poly([[x0, y0 + tl * h], [x1, y0 + tr * h], [x1, y1 - br * h], [x0, y1 - bl * h]]);
-    case "happy": return poly([[x0, cy + 14], [cx, cy - 26], [x1, cy + 14], [x1, cy + 14 + t * 1.6], [cx, cy - 26 + t * 1.8], [x0, cy + 14 + t * 1.6]]);
-    case "sad-arc": return poly([[x0, cy - 14], [cx, cy + 26], [x1, cy - 14], [x1, cy - 14 - t * 1.6], [cx, cy + 26 - t * 1.8], [x0, cy - 14 - t * 1.6]]);
-    case "line": return poly([[x0, cy - t / 2], [x1, cy - t / 2], [x1, cy + t / 2], [x0, cy + t / 2]]);
-    case "dot": { const d = 15 * (e.sx ?? 1); return rect(cx - d, cy - d, cx + d, cy + d); }
-    case "plus": return cross(cx, cy, 26, 8);
-    case "minus": return rect(cx - 26, cy - 8, cx + 26, cy + 8);
-    case "divide": return rect(cx - 26, cy - 7, cx + 26, cy + 7) + rect(cx - 8, cy - 33, cx + 8, cy - 17) + rect(cx - 8, cy + 17, cx + 8, cy + 33);
-    case "equals": return rect(cx - 26, cy - 20, cx + 26, cy - 6) + rect(cx - 26, cy + 6, cx + 26, cy + 20);
-    case "percent": return rect(cx - 26, cy - 26, cx - 10, cy - 10) + rect(cx + 10, cy + 10, cx + 26, cy + 26) + stroke([[cx - 24, cy + 28], [cx + 24, cy - 28]], 6);
-    case "sqrt": return stroke([[cx - 30, cy + 2], [cx - 18, cy + 2], [cx - 6, cy + 28], [cx + 8, cy - 26], [cx + 30, cy - 26]], 6);
-    case "approx": return stroke([[cx - 28, cy - 8], [cx - 12, cy - 18], [cx + 12, cy - 6], [cx + 28, cy - 16]], 6) + stroke([[cx - 28, cy + 16], [cx - 12, cy + 6], [cx + 12, cy + 18], [cx + 28, cy + 8]], 6);
-    case "lt": return stroke([[cx + 22, cy - 28], [cx - 22, cy], [cx + 22, cy + 28]], 7);
-    case "gt": return stroke([[cx - 22, cy - 28], [cx + 22, cy], [cx - 22, cy + 28]], 7);
-    case "plusminus": return cross(cx, cy - 10, 20, 7) + rect(cx - 22, cy + 20, cx + 22, cy + 34);
-    case "pi": return rect(cx - 30, cy - 26, cx + 30, cy - 12) + rect(cx - 18, cy - 12, cx - 4, cy + 28) + rect(cx + 6, cy - 12, cx + 20, cy + 28);
-    case "power": return stroke([[cx - 26, cy + 26], [cx - 10, cy - 8], [cx + 6, cy + 26]], 6) + rect(cx + 14, cy - 30, cx + 30, cy - 14);
+    case "block": return poly([[x0, y0 + tl * h], [x1, y0 + tr * h], [x1, y1 - br * h], [x0, y1 - bl * h]], corner);
+    case "happy": return poly([[x0, cy + 14], [cx, cy - 26], [x1, cy + 14], [x1, cy + 14 + t * 1.6], [cx, cy - 26 + t * 1.8], [x0, cy + 14 + t * 1.6]], corner);
+    case "sad-arc": return poly([[x0, cy - 14], [cx, cy + 26], [x1, cy - 14], [x1, cy - 14 - t * 1.6], [cx, cy + 26 - t * 1.8], [x0, cy - 14 - t * 1.6]], corner);
+    case "line": return poly([[x0, cy - t / 2], [x1, cy - t / 2], [x1, cy + t / 2], [x0, cy + t / 2]], corner);
+    case "dot": { const d = 15 * (e.sx ?? 1); return rect(cx - d, cy - d, cx + d, cy + d, corner); }
+    case "plus": return cross(cx, cy, 26, 8, 0, corner);
+    case "minus": return rect(cx - 26, cy - 8, cx + 26, cy + 8, corner);
+    case "divide": return rect(cx - 26, cy - 7, cx + 26, cy + 7, corner) + rect(cx - 8, cy - 33, cx + 8, cy - 17, corner) + rect(cx - 8, cy + 17, cx + 8, cy + 33, corner);
+    case "equals": return rect(cx - 26, cy - 20, cx + 26, cy - 6, corner) + rect(cx - 26, cy + 6, cx + 26, cy + 20, corner);
+    case "percent": return rect(cx - 26, cy - 26, cx - 10, cy - 10, corner) + rect(cx + 10, cy + 10, cx + 26, cy + 26, corner) + stroke([[cx - 24, cy + 28], [cx + 24, cy - 28]], 6, corner);
+    case "sqrt": return stroke([[cx - 30, cy + 2], [cx - 18, cy + 2], [cx - 6, cy + 28], [cx + 8, cy - 26], [cx + 30, cy - 26]], 6, corner);
+    case "approx": return stroke([[cx - 28, cy - 8], [cx - 12, cy - 18], [cx + 12, cy - 6], [cx + 28, cy - 16]], 6, corner) + stroke([[cx - 28, cy + 16], [cx - 12, cy + 6], [cx + 12, cy + 18], [cx + 28, cy + 8]], 6, corner);
+    case "lt": return stroke([[cx + 22, cy - 28], [cx - 22, cy], [cx + 22, cy + 28]], 7, corner);
+    case "gt": return stroke([[cx - 22, cy - 28], [cx + 22, cy], [cx - 22, cy + 28]], 7, corner);
+    case "plusminus": return cross(cx, cy - 10, 20, 7, 0, corner) + rect(cx - 22, cy + 20, cx + 22, cy + 34, corner);
+    case "pi": return rect(cx - 30, cy - 26, cx + 30, cy - 12, corner) + rect(cx - 18, cy - 12, cx - 4, cy + 28, corner) + rect(cx + 6, cy - 12, cx + 20, cy + 28, corner);
+    case "power": return stroke([[cx - 26, cy + 26], [cx - 10, cy - 8], [cx + 6, cy + 26]], 6, corner) + rect(cx + 14, cy - 30, cx + 30, cy - 14, corner);
     case "wave": {
       // blocky waveform: five chunky bars per side spanning the whole eye row, heights snapped to 12-unit steps
       const from = side === "L" ? 151 : MIDX + 3, ph = e.beam ?? 0;
@@ -77,7 +99,7 @@ export function eyePath(side: "L" | "R", e: Eye): string {
         const x = from + i * 21, gx = x - 150;
         const amp = Math.abs(Math.sin(gx * 0.035 + ph * 2.1) * 0.6 + Math.sin(gx * 0.08 - ph * 3.3) * 0.4);
         const bh = Math.max(12, Math.round((amp * 92) / 12) * 12);
-        d += rect(x, CY - bh / 2, x + 15, CY + bh / 2);
+        d += rect(x, CY - bh / 2, x + 15, CY + bh / 2, corner);
       }
       return d;
     }
@@ -89,20 +111,20 @@ export function eyePath(side: "L" | "R", e: Eye): string {
         let u = (i / N) * per;
         const [px, py] = u < w ? [x0 + u, y0] : (u -= w) < h ? [x1, y0 + u] : (u -= h) < w ? [x1 - u, y1] : [x0, y1 - (u - w)];
         const lag = (head - i + N) % N, s2 = lag < run ? 7 - lag * 0.6 : 2.6;
-        d += rect(px - s2, py - s2, px + s2, py + s2);
+        d += rect(px - s2, py - s2, px + s2, py + s2, corner);
       }
       return d;
     }
     case "radar": {
       // a square scope: thin frame, a sweep arm turning from the centre out to the frame, a hub
       const s = 6, half = Math.min(w, h) / 2, a = (e.beam ?? 0) * Math.PI * 2, reach = (half - s - 2) / Math.max(Math.abs(Math.cos(a)), Math.abs(Math.sin(a)));
-      return rect(cx - half, cy - half, cx + half, cy + half) + rect(cx - half + s, cy - half + s, cx + half - s, cy + half - s)
-        + stroke([[cx, cy], [cx + Math.cos(a) * reach, cy + Math.sin(a) * reach]], 4) + rect(cx - 5, cy - 5, cx + 5, cy + 5);
+      return rect(cx - half, cy - half, cx + half, cy + half, corner) + rect(cx - half + s, cy - half + s, cx + half - s, cy + half - s, corner)
+        + stroke([[cx, cy], [cx + Math.cos(a) * reach, cy + Math.sin(a) * reach]], 4, corner) + rect(cx - 5, cy - 5, cx + 5, cy + 5, corner);
     }
     // One big square radar across both eyes (drawn from the left eye; the right eye hides). beam is the sweep, 0..1.
     case "scope": case "scope-grid": case "scope-wedge": {
       const S2 = SCOPE / 2, mx = MIDX, my = CY, a = (e.beam ?? 0) * Math.PI * 2 - Math.PI / 2, R = S2 - 12;
-      const circle = (r: number) => poly(Array.from({ length: 48 }, (_, i) => [mx + Math.cos((i / 48) * Math.PI * 2) * r, my + Math.sin((i / 48) * Math.PI * 2) * r] as [number, number]));
+      const circle = (r: number) => poly(Array.from({ length: 48 }, (_, i) => [mx + Math.cos((i / 48) * Math.PI * 2) * r, my + Math.sin((i / 48) * Math.PI * 2) * r] as [number, number]), corner);
       if (e.kind === "scope-grid") {
         // rings and a crosshair, in the darker shade
         return [R, R * 0.68, R * 0.36].map((r) => circle(r) + circle(r - 2.5)).join("")
@@ -112,48 +134,48 @@ export function eyePath(side: "L" | "R", e: Eye): string {
         // the wake behind the arm
         const pts: [number, number][] = [[mx, my]];
         for (let i = 0; i <= 12; i++) { const b = a - (i / 12) * 0.9; pts.push([mx + Math.cos(b) * R, my + Math.sin(b) * R]); }
-        return poly(pts);
+        return poly(pts, corner);
       }
       // lit: frame, rim ticks, arm, hub, and the blips the arm has just passed
-      const f = 5, ticks = rect(mx - 2, my - S2 + f + 3, mx + 2, my - S2 + f + 11) + rect(mx - 2, my + S2 - f - 11, mx + 2, my + S2 - f - 3)
-        + rect(mx - S2 + f + 3, my - 2, mx - S2 + f + 11, my + 2) + rect(mx + S2 - f - 11, my - 2, mx + S2 - f - 3, my + 2);
-      let d = rect(mx - S2, my - S2, mx + S2, my + S2) + rect(mx - S2 + f, my - S2 + f, mx + S2 - f, my + S2 - f) + ticks
-        + stroke([[mx + Math.cos(a) * 9, my + Math.sin(a) * 9], [mx + Math.cos(a) * R, my + Math.sin(a) * R]], 2.5) + rect(mx - 6, my - 6, mx + 6, my + 6);
+      const f = 5, ticks = rect(mx - 2, my - S2 + f + 3, mx + 2, my - S2 + f + 11, corner) + rect(mx - 2, my + S2 - f - 11, mx + 2, my + S2 - f - 3, corner)
+        + rect(mx - S2 + f + 3, my - 2, mx - S2 + f + 11, my + 2, corner) + rect(mx + S2 - f - 11, my - 2, mx + S2 - f - 3, my + 2, corner);
+      let d = rect(mx - S2, my - S2, mx + S2, my + S2, corner) + rect(mx - S2 + f, my - S2 + f, mx + S2 - f, my + S2 - f, corner) + ticks
+        + stroke([[mx + Math.cos(a) * 9, my + Math.sin(a) * 9], [mx + Math.cos(a) * R, my + Math.sin(a) * R]], 2.5, corner) + rect(mx - 6, my - 6, mx + 6, my + 6, corner);
       for (const [deg, k] of BLIPS) {
         const b = (deg / 180) * Math.PI - Math.PI / 2, behind = ((a - b) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
         const sz = behind < 1.4 ? 4.5 : 2.2, bx = mx + Math.cos(b) * R * k, by = my + Math.sin(b) * R * k;
-        d += rect(bx - sz, by - sz, bx + sz, by + sz);
+        d += rect(bx - sz, by - sz, bx + sz, by + sz, corner);
       }
       return d;
     }
-    case "bang": return rect(cx - 9, cy - 44, cx + 9, cy + 14) + rect(cx - 9, cy + 26, cx + 9, cy + 44);
+    case "bang": return rect(cx - 9, cy - 44, cx + 9, cy + 14, corner) + rect(cx - 9, cy + 26, cx + 9, cy + 44, corner);
     case "slices": {
       // glitch: the block cut into bands, each knocked sideways
       const off = e.slices ?? [0, 0, 0, 0], bh = h / off.length;
-      return off.map((o, i) => rect(x0 + o * W, y0 + i * bh, x1 + o * W, y0 + (i + 1) * bh + (i < off.length - 1 ? 0.5 : 0))).join("");
+      return off.map((o, i) => rect(x0 + o * W, y0 + i * bh, x1 + o * W, y0 + (i + 1) * bh + (i < off.length - 1 ? 0.5 : 0), corner)).join("");
     }
     case "scan": {
       // a lit eye with a dark scanline sweeping through it, a fainter line trailing behind (cut out with evenodd)
       const by = y0 + 6 + (h - 20) * (e.beam ?? 0.5), trail = (e.lid?.[0] ?? 0) >= 0 ? -16 : 16;
       const ty = Math.min(y1 - 6, Math.max(y0 + 4, by + trail));
-      return rect(x0, y0, x1, y1) + rect(x0, by, x1, by + 8) + rect(x0, ty, x1, ty + 3);
+      return rect(x0, y0, x1, y1, corner) + rect(x0, by, x1, by + 8, corner) + rect(x0, ty, x1, ty + 3, corner);
     }
     case "ring": {
       const s = 16;
-      return poly([[x0, y0], [x1, y0], [x1, y1], [x0, y1]]) + poly([[x0 + s, y0 + s], [x0 + s, y1 - s], [x1 - s, y1 - s], [x1 - s, y0 + s]]);
+      return poly([[x0, y0], [x1, y0], [x1, y1], [x0, y1]], corner) + poly([[x0 + s, y0 + s], [x0 + s, y1 - s], [x1 - s, y1 - s], [x1 - s, y0 + s]], corner);
     }
-    case "x": return cross(cx, cy, w * 0.62, 8, Math.PI / 4);
+    case "x": return cross(cx, cy, w * 0.62, 8, Math.PI / 4, corner);
     case "heart": {
       const a = w * 0.62;
-      return poly([[cx, cy - a * 0.35], [cx - a * 0.5, cy - a * 0.85], [cx - a, cy - a * 0.35], [cx - a, cy + a * 0.05], [cx, cy + a], [cx + a, cy + a * 0.05], [cx + a, cy - a * 0.35], [cx + a * 0.5, cy - a * 0.85]]);
+      return poly([[cx, cy - a * 0.35], [cx - a * 0.5, cy - a * 0.85], [cx - a, cy - a * 0.35], [cx - a, cy + a * 0.05], [cx, cy + a], [cx + a, cy + a * 0.05], [cx + a, cy - a * 0.35], [cx + a * 0.5, cy - a * 0.85]], corner);
     }
     case "star": {
       const a = h * 0.42, b = 9;
-      return poly([[cx, cy - a], [cx + b, cy - b], [cx + a * 0.75, cy], [cx + b, cy + b], [cx, cy + a], [cx - b, cy + b], [cx - a * 0.75, cy], [cx - b, cy - b]]);
+      return poly([[cx, cy - a], [cx + b, cy - b], [cx + a * 0.75, cy], [cx + b, cy + b], [cx, cy + a], [cx - b, cy + b], [cx - a * 0.75, cy], [cx - b, cy - b]], corner);
     }
     case "chev": {
       const a = w * 0.42;
-      return poly([[cx - a, cy - a * 1.2], [cx - a + t * 1.4, cy - a * 1.2], [cx + a, cy], [cx - a + t * 1.4, cy + a * 1.2], [cx - a, cy + a * 1.2], [cx + a - t * 1.4, cy]]);
+      return poly([[cx - a, cy - a * 1.2], [cx - a + t * 1.4, cy - a * 1.2], [cx + a, cy], [cx - a + t * 1.4, cy + a * 1.2], [cx - a, cy + a * 1.2], [cx + a - t * 1.4, cy]], corner);
     }
   }
 }

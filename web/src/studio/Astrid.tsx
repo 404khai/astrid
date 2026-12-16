@@ -1,5 +1,5 @@
-import { useEffect, useId, useState } from "react";
-import { geometry, type Corners, type Form } from "./forms";
+import { useEffect, useId, useRef, useState } from "react";
+import { CURVED_RADIUS, geometry, type Corners, type Form } from "./forms";
 import { ANIMATED, FACES, eyePath, faceAt, type Face, type Mood } from "./faces";
 
 /** Seconds since mount, ticking every frame while `on`; 0 under reduced motion. */
@@ -14,9 +14,39 @@ function useClock(on: boolean) {
   return t;
 }
 
+/**
+ * The eye corner radius on its way to `target`: the stage mark rounds over 150ms as the toggle flips, so the
+ * eyes settle rather than jump, and a second press mid-round reverses from where the corners are. Small
+ * previews snap, so a click never costs a frame on every thumbnail in the bay.
+ */
+function useEyeRadius(target: number, size: number) {
+  const [value, setValue] = useState(target);
+  const live = useRef(target), frame = useRef(0);
+  useEffect(() => {
+    if (live.current === target) return;
+    if (size < 200 || matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      live.current = target;
+      setValue(target);
+      return;
+    }
+    cancelAnimationFrame(frame.current);
+    const from = live.current, start = performance.now();
+    const tick = (now: number) => {
+      const k = Math.min(1, (now - start) / 150);
+      live.current = from + (target - from) * (1 - (1 - k) ** 3);
+      setValue(k < 1 ? live.current : target);
+      if (k < 1) frame.current = requestAnimationFrame(tick);
+    };
+    frame.current = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame.current);
+  }, [target, size]);
+  // a hair of radius keeps the corner commands in place, so the path never changes structure mid-round
+  return value === 0 ? 0 : Math.max(0.05, value);
+}
+
 export type Shape = "arches" | "full" | "dual";
 interface Props {
-  top: string[]; bottom: string[]; eyes: string; shape: Shape; form?: Form; corners?: Corners; fluffy?: boolean; middle?: string[];
+  top: string[]; bottom: string[]; eyes: string; shape: Shape; form?: Form; corners?: Corners; eyeCorners?: Corners; fluffy?: boolean; middle?: string[];
   mood?: Mood; face?: Face; size?: number | string; title?: string; blink?: boolean;
   look?: { x: number; y: number }; background?: string | null;
   /** Realistic fur and glossy eyes (fluffy marks at large sizes). */
@@ -107,9 +137,10 @@ function Fill({ id, stops, x1, y1, x2, y2 }: { id: string; stops: string[]; x1: 
 }
 
 /** The Astrid mark: two arches, the joined full shape, or dual (the full shape with its eye window in its own colour) and eyes re-cut for a mood. */
-export function Astrid({ top, bottom, eyes, shape, form = "classic", corners = "curved", fluffy = false, middle = ["#121212"], mood = "idle", face, size = 48, title, blink, look, background, animate, fur = false, layer = "all" }: Props) {
+export function Astrid({ top, bottom, eyes, shape, form = "classic", corners = "curved", eyeCorners = "sharp", fluffy = false, middle = ["#121212"], mood = "idle", face, size = 48, title, blink, look, background, animate, fur = false, layer = "all" }: Props) {
   // fur works on the smooth outline; the scalloped one is only for small fluffy previews
-  const g = geometry(form, corners, fluffy && !fur);
+  const g = geometry(form, corners, fluffy && !fur, eyeCorners);
+  const eyeRadius = useEyeRadius(eyeCorners === "curved" ? CURVED_RADIUS : 0, typeof size === "number" ? size : 0);
   const uid = "a" + useId().replace(/[^a-zA-Z0-9]/g, "");
   const moving = !!animate && !face && ANIMATED.has(mood);
   const t = useClock(moving);
@@ -136,9 +167,9 @@ export function Astrid({ top, bottom, eyes, shape, form = "classic", corners = "
       {shape === "dual" && layer !== "eyes" && <path d={g.window} fill={`url(#${uid}m)`} filter={fur ? `url(#${uid}pit)` : undefined} />}
       {layer !== "body" && <g transform={look ? `translate(${look.x.toFixed(1)} ${look.y.toFixed(1)})` : undefined}>
         <g className="astrid-eyes" fillRule="evenodd" filter={fur ? `url(#${uid}gloss)` : undefined}>
-          {(["L", "R"] as const).map((side) => f[side].ghost?.map((gh, i) => <path key={`${side}${i}`} d={eyePath(side, gh)} fill={shade(eyes)} />))}
-          <path d={eyePath("L", f.L)} fill={eyes} />
-          <path d={eyePath("R", f.R)} fill={eyes} />
+          {(["L", "R"] as const).map((side) => f[side].ghost?.map((gh, i) => <path key={`${side}${i}`} d={eyePath(side, gh, eyeRadius)} fill={shade(eyes)} />))}
+          <path d={eyePath("L", f.L, eyeRadius)} fill={eyes} />
+          <path d={eyePath("R", f.R, eyeRadius)} fill={eyes} />
         </g>
       </g>}
     </svg>
