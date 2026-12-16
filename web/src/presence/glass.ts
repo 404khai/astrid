@@ -58,7 +58,13 @@ export function useLens(root: RefObject<HTMLElement | null>, on: boolean) {
     };
     // Every pane is watched too: the field's pill grows with the line you type,
     // and the host needs that width — at the throttle's pace, not the keystroke's.
-    const observer = new ResizeObserver(report);
+    const observer = new ResizeObserver(() => {
+      // A resize moves every pane relative to the panel: whatever we last sent
+      // no longer describes this page, so the next report must be sent rather
+      // than being skipped as a repeat.
+      lastRects = "";
+      report();
+    });
     observer.observe(page);
     const sync = () => {
       const list = [...page.querySelectorAll<HTMLElement>("[data-glass-pane]")];
