@@ -541,7 +541,7 @@ button {
 }
 .pr-send {
   /* It leaves from inside the pill's right end — where the mic sits — and settles
-     14 px beside it, on the same timing as the neck's pinch. */
+     18 px beside it. Its place while it travels is the spring's. */
   transform: translateX(calc(-1 * var(--send-gap, 58px))) scale(0.28);
   transform-origin: 50% 50%;
   /* Back into the pill on the way in. */

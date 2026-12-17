@@ -19,7 +19,7 @@ const RADIUS = HEIGHT / 2;
 const PULL = 58;
 /** Waist thickness at its widest, as a fraction of the lobe's height: a short fat
  * neck, not a stem. */
-const WAIST = 0.7;
+const WAIST = 0.85;
 
 
 type Blob = {
@@ -75,7 +75,9 @@ export function SendBlob({ zone, pill, button, ready }: Blob) {
       // first, so it is gone exactly when the lobe reaches its resting distance.
       const endGap = Math.max(3, layoutC - RADIUS - p);
       const pinch = Math.min(1, Math.max(0, (gap - 1) / (endGap - 1)));
-      const w = Math.max(1, RADIUS * WAIST * (1 - pinch * pinch));
+      // The neck leaves the pill at nearly its full height and only lets go in the
+      // last moments of the gap: the material stretches, it does not taper early.
+      const w = Math.max(1, RADIUS * WAIST * (1 - Math.pow(pinch, 5)));
       // One body, one outline. The bridge leaves the pill exactly where its
       // rounded end is already at full height (the cap's centre), so the two
       // silhouettes are tangent there and no corner shows; it dips to the waist,
@@ -95,7 +97,7 @@ export function SendBlob({ zone, pill, button, ready }: Blob) {
         `M${x0},${-pillHalf}`,
         `C${x0 + run * 0.4},${-pillHalf} ${xw - run * 0.2},${-w} ${xw},${-w}`,
         `C${xw + run * 0.4},${-w} ${bx - run * 0.42 * cos},${-by + run * 0.42 * sin} ${bx},${-by}`,
-        `A${RADIUS},${RADIUS} 0 0 1 ${bx},${by}`,
+        `A${RADIUS},${RADIUS} 0 1 1 ${bx},${by}`,
         `C${bx - run * 0.42 * cos},${by + run * 0.42 * sin} ${xw + run * 0.4},${w} ${xw},${w}`,
         `C${xw - run * 0.2},${w} ${x0 + run * 0.4},${pillHalf} ${x0},${pillHalf}`,
         "Z",
@@ -119,7 +121,7 @@ export function SendBlob({ zone, pill, button, ready }: Blob) {
       // One value, two objects: the control sits exactly where the glass is.
       if (button.current) {
         const offset = cx - layoutC;
-        button.current.style.transform = still ? "" : `translateX(${offset.toFixed(2)}px)`;
+        button.current.style.transform = still ? "none" : `translateX(${offset.toFixed(2)}px)`;
         button.current.style.opacity = v > 0.02 ? "1" : "0";
       }
       // Merged inside the pill, or a settled separate capsule: no body to draw.
@@ -153,9 +155,9 @@ export function SendBlob({ zone, pill, button, ready }: Blob) {
       <defs>
         <radialGradient id="pr-blob-fill" ref={lobeFill} gradientUnits="userSpaceOnUse" cx="0" cy="0" r={RADIUS}>
           <stop offset="0" stopColor="#4a5cf8" />
-          <stop offset="0.8" stopColor="#3f50f2" />
-          <stop offset="0.88" stopColor="#2a3146" />
-          <stop offset="1" stopColor="#1a1e26" />
+          <stop offset="0.82" stopColor="#4656f4" />
+          <stop offset="0.9" stopColor="#8d97b4" />
+          <stop offset="1" stopColor="#2b3140" />
         </radialGradient>
         <linearGradient id="pr-blob-rim" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stopColor="rgba(255,255,255,0.44)" />
