@@ -13,7 +13,7 @@ import type { Mood } from "../studio/faces";
 import { AstroNaut } from "./AstroNaut";
 import { listen, native, send, type Brief, type Incoming } from "./bridge";
 import { useLens } from "./glass";
-import { GooFilter, LensFilter, useLensShape } from "./LensLayer";
+import { LensFilter, useLensShape } from "./LensLayer";
 import "./presence.css";
 
 /** Runtime states → the AstroNaut's mood: Astrid's face *is* the agent state
@@ -660,7 +660,6 @@ function App() {
           <AstroNaut mood={mood} size={56} tracking={!open && !busy} />
         </button>
       </div>
-      <GooFilter />
       <LensFilter width={lensShape.width} height={lensShape.height} />
       {busy ? (
         <div className="pr-capsule pr-capsule-state" data-glass-pane>
@@ -684,31 +683,32 @@ function App() {
           </button>
         </div>
       ) : (
-        // One goo group holds the pill and the send control, so as soon as there
-        // is something to send the button detaches from the pill through the
-        // liquid and settles beside it (Khai: "the control separates fluidly").
-        <div
-          className="pr-input-zone"
-          ref={zone}
-          data-typing={text.trim() ? "true" : undefined}
-          data-ready={ready ? "true" : undefined}
+        // The pill and the send control, with the material between them: as soon
+        // as there is something to send the control pulls out of the pill's glass
+        // and settles beside it (Khai: "the control separates fluidly").
+        // The goo is the silhouette engine: the pill and the control share one
+        // liquid, so the moment the control leaves the pill's right end the two
+        // bridge through a fat, soft neck and then let go (Khai's clip). The
+        // real glass rides on top of it and is never filtered.
+        <Liquid
+          blur={18}
+          contrast={20}
+          fill="rgba(168, 176, 198, 0.72)"
+          className="pr-input-liquid"
         >
-          {/* One glass body while the control detaches: the pill, a neck that
-              stretches and pinches, and the button, fused by a high-contrast goo
-              so the silhouette stays continuous until it separates (Khai's WWDC
-              reference). The real pill and button paint their own light on top. */}
-          <span className="pr-union" aria-hidden="true">
-            <i className="pr-union-pill" />
-            <i className="pr-union-neck" />
-            <i className="pr-union-button" />
-          </span>
-          <span className="pr-neck-gleam" aria-hidden="true" />
           <div
-            className="pr-capsule pr-capsule-field"
-            ref={capsule}
-            data-lens={lensShape.settled ? "on" : "settling"}
-            data-glass-pane
+            className="pr-input-zone"
+            ref={zone}
+            data-typing={text.trim() ? "true" : undefined}
+            data-ready={ready ? "true" : undefined}
           >
+            <Liquid.Item transition="bouncy" observe morph={{ contentBlur: 8 }}>
+              <div
+                className="pr-capsule pr-capsule-field"
+                ref={capsule}
+                data-lens={lensShape.settled ? "on" : "settling"}
+                data-glass-pane
+              >
                 <span className="pr-glass-edge" aria-hidden="true" />
                 <span className="pr-glass-fringe" aria-hidden="true" />
                 <form
@@ -745,17 +745,23 @@ function App() {
                     </button>
                   )}
                 </form>
+              </div>
+            </Liquid.Item>
+            {/* It waits inside the pill's right end as part of the silhouette and
+                is pulled out by the liquid, never popped in beside it. */}
+            <Liquid.Item transition="bouncy" observe morph={{ contentBlur: 8 }}>
+              <button
+                type="button"
+                className="pr-send"
+                aria-label="Send"
+                onClick={() => submit()}
+                tabIndex={ready ? 0 : -1}
+              >
+                <HugeiconsIcon icon={ArrowUp02Icon} size={20} strokeWidth={2} />
+              </button>
+            </Liquid.Item>
           </div>
-          <button
-            type="button"
-            className={`pr-send${ready ? "" : " pr-send-hidden"}`}
-            aria-label="Send"
-            onClick={() => submit()}
-            tabIndex={ready ? 0 : -1}
-          >
-            <HugeiconsIcon icon={ArrowUp02Icon} size={20} strokeWidth={2} />
-          </button>
-        </div>
+        </Liquid>
       )}
       {substance && (
         <div className="pr-substance" data-glass-pane>

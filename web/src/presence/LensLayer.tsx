@@ -125,24 +125,3 @@ export function LensFilter({ width, height }: { width: number; height: number })
   );
 }
 
-/** The goo: one blur and one alpha contrast, so shapes that nearly touch fuse
- * into a single body with a meniscus instead of staying two objects. Used for
- * the material that stretches between the pill and the send control. */
-export function GooFilter() {
-  return (
-    <svg className="pr-lens-defs" aria-hidden="true" width="0" height="0" focusable="false">
-      <defs>
-        <filter id="pr-goo" x="-14%" y="-60%" width="128%" height="220%" colorInterpolationFilters="sRGB">
-          <feGaussianBlur in="SourceGraphic" stdDeviation="4.5" result="blur" />
-          <feColorMatrix
-            in="blur"
-            type="matrix"
-            values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 22 -9"
-            result="goo"
-          />
-          <feComposite in="SourceGraphic" in2="goo" operator="atop" />
-        </filter>
-      </defs>
-    </svg>
-  );
-}

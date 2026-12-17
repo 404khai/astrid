@@ -12,12 +12,15 @@
   --accent: #6575ff;
   --button: #4459f9;
   --eye: #00f7d5;
-  /* Glass (ADR 0033 amendment). --glass-fill is the liquid membrane the goo
-     group paints under every card and the input; the pill's own tint is
+  /* Glass (ADR 0033 amendment). --glass-fill is the liquid membrane painted
+     under every card; the pill's own tint is
      --glass-tint here and nearly clear when the host lays real macOS glass
      under it (AskPanel + glass.ts). The rim is the conic arc that catches
      the light on the top-left and bottom-right of a glass edge. */
   --glass-fill: rgba(13, 14, 18, 0.32);
+  /* The liquid's own body, seen only where it bridges the pill and the control:
+     lit glass, so the neck reads as material and not as a gap. */
+  --glass-liquid: rgba(158, 168, 192, 0.62);
   --glass-tint: rgba(17, 18, 24, 0.55);
   --glass-tint-native: rgba(13, 14, 20, 0.44);
   /* ONE glass for every presence surface (Khai: "use plain liquid glass … one
@@ -48,7 +51,7 @@
   /* A faint film for panels that sit *on* glass: a lightening, not a second
      translucent surface. */
   --glass-film: rgba(255, 255, 255, 0.06);
-  /* The input field's own film inside the capsule (the goo paints this). */
+  /* The input field's own film inside the capsule. */
   --glass-field: rgba(255, 255, 255, 0.05);
   --glass-hairline: rgba(255, 255, 255, 0.1);
   --line: rgba(255, 255, 255, 0.1);
@@ -173,8 +176,8 @@ button {
   backdrop-filter: none;
 }
 /* Open, the capsule *is* the field: the field fills it edge to edge and the
-   goo paints the same rounded shape on top, so the two read as one object at
-   one width. Before this the field was a narrower pill inside a wider capsule
+   capsule's own glass is drawn from the same shape, so the two read as one
+   object at one width. Before this the field was a narrower pill inside a wider capsule
    and that leftover frame read as a squared ghost behind the pill's edge. */
 .pr-capsule-field {
   /* Grows with the line you type, from a small pill to the stack's width, then
@@ -341,145 +344,36 @@ button {
   backdrop-filter: none;
 }
 
-/* Input row: the field, plus the send button that springs out of its edge. It
-   fills the capsule edge to edge, so the goo's own shape is the capsule. */
+/* Input row: the field, plus the send control that springs out of its edge. The
+   field fills the capsule edge to edge, so its shape is the capsule's. */
 /* Tier one while typing: the pill and the send control, and — between them — the
    material that stretches as the control detaches. `--pill-w` is the only place
-   the field's width is decided; the pill and its union silhouette both read it. */
+   the field's width is decided; the pill and its body both read it. */
 .pr-input-zone {
   --pill-w: clamp(300px, calc(var(--line-w, 0px) + var(--field-slack, 74px)), calc(var(--stack-w) - 58px));
   position: relative;
   display: flex;
   align-items: center;
-  gap: 14px;
+  /* The control's resting distance from the pill is also the length the neck is
+     drawn over, so the two can never pull apart by different amounts. */
+  gap: 18px;
   width: fit-content;
   max-width: var(--stack-w);
 }
 .pr-input-zone[data-typing] {
   --field-slack: 44px;
 }
-/* The union: pill ∪ neck ∪ button, blurred and alpha-contrasted into one body so
-   the neck reads as the same glass stretching rather than a bridge drawn between
-   two objects. Painted under the real pill and button, which keep their light. */
-.pr-union {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  filter: url(#pr-goo);
-  /* It exists for the separation and nothing else: gone while the field is
-     empty (the control is inside the pill) and gone again once the neck has
-     pinched out. */
-  opacity: 0;
+/* The goo paints the union under the pill and the control; both real surfaces
+   ride above it, so only the material *between* them is the filter's. */
+.pr-input-liquid {
+  position: relative;
+  width: fit-content;
+  max-width: var(--stack-w);
 }
-.pr-input-zone[data-ready] .pr-union {
-  animation: pr-union-let-go 0.14s ease 0.42s both;
-}
-@keyframes pr-union-let-go {
-  from {
-    opacity: 1;
-  }
-  to {
-    opacity: 0;
-  }
-}
-/* The real surfaces always paint over the union: it is the material *between*
-   them, never a lid on top of them. */
 .pr-capsule-field,
 .pr-send {
   position: relative;
   z-index: 1;
-}
-.pr-union i {
-  position: absolute;
-  top: 50%;
-  display: block;
-  /* Lit glass, not ink: the neck reads as the same material stretched thin,
-     which is lighter than the thick pill it comes from. */
-  background: linear-gradient(180deg, rgba(46, 50, 61, 0.97), rgba(58, 64, 77, 0.94));
-  transform: translateY(-50%);
-}
-.pr-union i.pr-union-pill {
-  left: 0;
-  width: var(--pill-w);
-  height: 44px;
-  border-radius: 22px;
-}
-.pr-union i.pr-union-button {
-  right: 0;
-  width: 44px;
-  height: 44px;
-  border-radius: 22px;
-  /* Exactly under the real control at every frame, so only its stretched edge
-     ever shows. */
-  transform: translateY(-50%) translateX(calc(-1 * var(--send-gap, 58px))) scale(0.28);
-  transition: transform 0.26s cubic-bezier(0.5, 0, 0.7, 0.4);
-}
-.pr-input-zone[data-ready] .pr-union i.pr-union-button {
-  transform: translateY(-50%);
-  transition: transform 0.34s cubic-bezier(0.34, 1.12, 0.5, 1);
-}
-/* The neck holds thick for a beat, then thins to a pinch — the material letting
-   go rather than two orbs springing apart. */
-.pr-union i.pr-union-neck {
-  right: 44px;
-  width: 26px;
-  height: 44px;
-  border-radius: 50%;
-  /* It rides with the control: tucked inside the pill while the field is empty,
-     stretched across the gap as the control leaves. */
-  transform: translateY(-50%) translateX(calc(-1 * var(--send-gap, 58px)));
-  /* Coming back: the material thickens at once, so the control never lands on a
-     finished neck. */
-  transition:
-    height 0.18s cubic-bezier(0.4, 0, 0.6, 1),
-    transform 0.26s cubic-bezier(0.5, 0, 0.7, 0.4);
-}
-.pr-input-zone[data-ready] .pr-union i.pr-union-neck {
-  transform: translateY(-50%);
-  transition:
-    height 0.22s cubic-bezier(0.5, 0, 0.5, 1) 0.22s,
-    transform 0.34s cubic-bezier(0.34, 1.12, 0.5, 1);
-}
-/* The specular crease along the neck: the light that proves one body, gone the
-   moment the neck pinches out. */
-.pr-neck-gleam {
-  position: absolute;
-  right: 44px;
-  top: 50%;
-  z-index: 2;
-  width: 26px;
-  height: 34px;
-  margin-top: -17px;
-  pointer-events: none;
-  border-radius: 50%;
-  background: radial-gradient(60% 90% at 50% 0%, rgba(255, 255, 255, 0.42), rgba(255, 255, 255, 0) 72%);
-  opacity: 0;
-  /* It rides with the material it lights. */
-  transform: translateX(calc(-1 * var(--send-gap, 58px)));
-  transition:
-    opacity 0.14s ease,
-    transform 0.26s cubic-bezier(0.5, 0, 0.7, 0.4);
-}
-/* Leaving: the neck holds while the control travels, then pinches to nothing
-   after it has arrived — the material letting go, not a spring parting. */
-.pr-input-zone[data-ready] .pr-neck-gleam {
-  opacity: 0;
-  transform: none;
-  transition:
-    opacity 0.16s ease 0.32s,
-    transform 0.34s cubic-bezier(0.34, 1.12, 0.5, 1);
-}
-.pr-input-zone[data-ready] .pr-union i.pr-union-neck {
-  height: 0;
-}
-.pr-input-zone[data-ready] .pr-neck-gleam {
-  opacity: 0;
-}
-/* Before the pinch, the crease is lit. */
-.pr-input-zone:not([data-ready]) .pr-neck-gleam {
-  opacity: 0.5;
-  transition: opacity 0.14s ease 0.04s;
 }
 /* The field inside the capsule: a faint film, so the glass reads as one object
    with an inset field rather than two stacked surfaces. */
@@ -641,28 +535,35 @@ button {
     0 6px 14px -8px rgba(52, 66, 240, 0.85);
 }
 .pr-send {
-  /* It leaves from inside the pill's right end — where the mic sits — and settles
-     14 px beside it, on the same timing as the neck's pinch. */
-  transform: translateX(calc(-1 * var(--send-gap, 58px))) scale(0.28);
-  transform-origin: 50% 50%;
-  /* Back into the pill on the way in. */
-  transition:
-    transform 0.26s cubic-bezier(0.5, 0, 0.7, 0.4),
-    opacity 0.16s ease;
+  /* It starts inside the pill's right end and the first keystroke pulls it out.
+     The travel is *layout*, not a transform, so the liquid's silhouette — which
+     is measured from layout — bridges the two bodies the whole way out and lets
+     go when the gap is wide enough. */
+  margin-left: -62px;
+  /* Slow to let go and quick at the end: the bodies stay fused — a fat neck —
+     for most of the morph and split in its last third, which is what the
+     reference does (surface tension, not a slide). */
+  transition: margin-left 0.42s cubic-bezier(0.42, 0, 0.95, 0.6);
 }
 .pr-input-zone[data-ready] .pr-send {
-  transform: none;
-  transition:
-    transform 0.34s cubic-bezier(0.34, 1.12, 0.5, 1),
-    opacity 0.2s ease 0.05s;
+  margin-left: 0;
 }
-@media (hover: hover) and (pointer: fine) {
-  .pr-send:not(.pr-send-hidden):hover {
-    transform: scale(1.06);
+/* The liquid's own softness: while the body is being pulled apart the whole row
+   softens and sharpens again as it settles, which is what makes the reference
+   read as material rather than as two objects sliding (Khai's clip). */
+@keyframes pr-morph-soften {
+  0% {
+    filter: blur(0);
+  }
+  38% {
+    filter: blur(1.6px);
+  }
+  100% {
+    filter: blur(0);
   }
 }
-.pr-send:not(.pr-send-hidden):active {
-  transform: scale(0.94);
+.pr-input-zone[data-ready] {
+  animation: pr-morph-soften 0.4s ease-out;
 }
 .pr-send-hidden {
   opacity: 0;
@@ -992,18 +893,14 @@ button {
   .pr-capsule-field {
     transition: none;
   }
-  /* The separation's membrane and travel are decoration: the control simply
-     appears where it belongs. */
-  .pr-union {
-    display: none;
-  }
-  .pr-send,
-  .pr-input-zone[data-ready] .pr-send {
+  /* The separation is decoration: the control simply appears where it belongs. */
+  .pr-send {
     transition: none;
-    transform: none;
   }
-  .pr-neck-gleam {
-    display: none;
+  .pr-input-zone[data-ready],
+  .pr-input-liquid {
+    animation: none;
+    filter: none;
   }
   .pr-pop,
   .pr-check,

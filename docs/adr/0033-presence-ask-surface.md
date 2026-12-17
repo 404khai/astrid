@@ -342,3 +342,41 @@ first-paint, mid-resize and settled — clean in all of them. The click itself
 cannot be scripted on this machine (`osascript` has no assistive access, and
 posted CGEvents are dropped), so the click path is covered by construction — the
 lens-off rule and the eager width report — rather than by a recorded click.
+
+### Amendment 2026-12-17 (seventh): the goo stays the engine, and the body softens while it splits (agent's call pending maintainer review)
+
+**What went wrong the first time.** The sixth amendment's metaball was replaced,
+for one pass, by a hand-drawn SVG dumbbell (a closed path per frame: the pill's
+end, a concave bridge, a lobe of the pill's height). It produced a correct
+silhouette and the wrong *material*: crisp pieces moving mechanically, because a
+drawn path has no softness at the contact and the objects stay separate the whole
+way. Khai's clip is the opposite — one body that stretches, blurs while it moves
+and resolves, then buds a second round button off its end.
+
+**The goo is the silhouette engine again, on `liquid-gooey`.** `web/src/presence/
+main.tsx` wraps the input row in `<Liquid blur={14} contrast={20} fill=…>` with
+the pill and the send as two `Liquid.Item`s; the filter's blur-and-contrast union
+draws the neck, and the real glass paints on top and is never filtered. The
+liquid's body colour is a lit glass tone (`rgba(168,176,198,0.72)`), so the bridge
+reads as the same material as the capsule it comes from.
+
+**Two things the library required, both learned the hard way.** Its silhouette is
+measured from *layout*, not from transforms: a transform-driven travel leaves the
+union pinned where the element was, so the bodies never bridge. The send's travel
+is therefore a `margin-left` transition (`-62px → 0` over 340 ms, spring-ish
+bezier), and both items carry `observe`, which makes the liquid follow the
+rendered rect of items our own CSS moves.
+
+**The body softens while it splits.** `pr-morph-soften` blurs the input row to
+1.6 px at 38 % of a 400 ms ease-out and back to sharp, so the silhouette and the
+control smear together mid-morph exactly as the reference does; Reduce Motion
+turns both the travel and the soften off. The control waits inside the pill's
+right end at rest (one capsule, the send as its end) and the first keystroke buds
+it off; clearing the field draws it back in. The settled gap stays 18 px.
+
+**Honest limits.** The soften is a CSS filter over the row for 400 ms, not a
+per-pixel displacement of the liquid, so at 6× it is softer than the reference's
+frame and not identical to it. Verified by frame captures at ~50 fps in both
+directions and by a red-filled union (which showed the silhouette tracking the
+control frame by frame). Clickability remains construction-level: this machine
+cannot post clicks to the host.
