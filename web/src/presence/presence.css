@@ -18,6 +18,9 @@
      under it (AskPanel + glass.ts). The rim is the conic arc that catches
      the light on the top-left and bottom-right of a glass edge. */
   --glass-fill: rgba(13, 14, 18, 0.32);
+  /* The liquid's own body, seen only where it bridges the pill and the control:
+     lit glass, so the neck reads as material and not as a gap. */
+  --glass-liquid: rgba(158, 168, 192, 0.62);
   --glass-tint: rgba(17, 18, 24, 0.55);
   --glass-tint-native: rgba(13, 14, 20, 0.44);
   /* ONE glass for every presence surface (Khai: "use plain liquid glass … one
@@ -360,21 +363,13 @@ button {
 .pr-input-zone[data-typing] {
   --field-slack: 44px;
 }
-/* The dumbbell: one path, filled with the pill's own glass, sitting under the
-   real pill and control. Its geometry is written per frame by SendBlob from a
-   single spring value, so the body and the control can never disagree. */
-.pr-blob {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-  pointer-events: none;
-  opacity: 0;
+/* The goo paints the union under the pill and the control; both real surfaces
+   ride above it, so only the material *between* them is the filter's. */
+.pr-input-liquid {
+  position: relative;
+  width: fit-content;
+  max-width: var(--stack-w);
 }
-/* The real surfaces always paint over the body: it is the material *between*
-   them, never a lid on top of them. */
 .pr-capsule-field,
 .pr-send {
   position: relative;
@@ -540,20 +535,35 @@ button {
     0 6px 14px -8px rgba(52, 66, 240, 0.85);
 }
 .pr-send {
-  /* It leaves from inside the pill's right end — where the mic sits — and settles
-     18 px beside it. Its place while it travels is the spring's. */
-  transform: translateX(calc(-1 * var(--send-gap, 58px))) scale(0.28);
-  transform-origin: 50% 50%;
-  /* Back into the pill on the way in. */
-  transition:
-    transform 0.26s cubic-bezier(0.5, 0, 0.7, 0.4),
-    opacity 0.16s ease;
+  /* It starts inside the pill's right end and the first keystroke pulls it out.
+     The travel is *layout*, not a transform, so the liquid's silhouette — which
+     is measured from layout — bridges the two bodies the whole way out and lets
+     go when the gap is wide enough. */
+  margin-left: -62px;
+  /* Slow to let go and quick at the end: the bodies stay fused — a fat neck —
+     for most of the morph and split in its last third, which is what the
+     reference does (surface tension, not a slide). */
+  transition: margin-left 0.42s cubic-bezier(0.42, 0, 0.95, 0.6);
 }
-/* Its transform is the spring's, frame by frame (SendBlob writes it), so no
-   transition and no hover scale may fight it. */
-.pr-send {
-  will-change: transform;
-  transition: none;
+.pr-input-zone[data-ready] .pr-send {
+  margin-left: 0;
+}
+/* The liquid's own softness: while the body is being pulled apart the whole row
+   softens and sharpens again as it settles, which is what makes the reference
+   read as material rather than as two objects sliding (Khai's clip). */
+@keyframes pr-morph-soften {
+  0% {
+    filter: blur(0);
+  }
+  38% {
+    filter: blur(1.6px);
+  }
+  100% {
+    filter: blur(0);
+  }
+}
+.pr-input-zone[data-ready] {
+  animation: pr-morph-soften 0.4s ease-out;
 }
 .pr-send-hidden {
   opacity: 0;
@@ -883,15 +893,14 @@ button {
   .pr-capsule-field {
     transition: none;
   }
-  /* The separation's membrane and travel are decoration: the control simply
-     appears where it belongs. */
-  .pr-blob {
-    display: none;
-  }
-  .pr-send,
-  .pr-input-zone[data-ready] .pr-send {
+  /* The separation is decoration: the control simply appears where it belongs. */
+  .pr-send {
     transition: none;
-    transform: none;
+  }
+  .pr-input-zone[data-ready],
+  .pr-input-liquid {
+    animation: none;
+    filter: none;
   }
   .pr-pop,
   .pr-check,

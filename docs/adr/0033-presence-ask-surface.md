@@ -343,46 +343,40 @@ cannot be scripted on this machine (`osascript` has no assistive access, and
 posted CGEvents are dropped), so the click path is covered by construction — the
 lens-off rule and the eager width report — rather than by a recorded click.
 
-### Amendment 2026-12-17 (seventh): the separation is a drawn dumbbell, not a filter's union (agent's call pending maintainer review)
+### Amendment 2026-12-17 (seventh): the goo stays the engine, and the body softens while it splits (agent's call pending maintainer review)
 
-**What the goo could not do.** The sixth amendment's metaball kept the silhouette
-continuous, but a high-contrast goo widens every curved edge it touches: a neck
-fat enough to read at 44 px also rounded off the pill's corners and swelled the
-button's ring, so the body read as three blobs melted together rather than as one
-material being pulled. Khai's reference (the WWDC dumbbell) asks for the opposite:
-a *short fat neck* with a waist, specular creases along both sides, and a lobe of
-the pill's own height at the far end.
+**What went wrong the first time.** The sixth amendment's metaball was replaced,
+for one pass, by a hand-drawn SVG dumbbell (a closed path per frame: the pill's
+end, a concave bridge, a lobe of the pill's height). It produced a correct
+silhouette and the wrong *material*: crisp pieces moving mechanically, because a
+drawn path has no softness at the contact and the objects stay separate the whole
+way. Khai's clip is the opposite — one body that stretches, blurs while it moves
+and resolves, then buds a second round button off its end.
 
-**The body is now one explicit path.** `web/src/presence/SendBlob.tsx` draws a
-single closed path per frame — the pill's rounded end (leaving exactly where its
-cap is already at full height, so the two silhouettes are tangent and no corner
-shows), a concave bridge dipping to a waist placed inside the open gap, then a
-circle of the pill's height (52 px, radius 26) — filled with the pill's own glass
-and closed by a lit rim. The rim is masked out under the pill so no doubled edge
-shows along the glass the body grew out of, and the lobe's last pixels take the
-send button's blue so a lit ring surrounds the control as it pulls away. The waist
-is 70 % of the lobe's height at its widest, and the pinch is derived from the
-actual resting gap, so the neck lets go exactly as the lobe arrives, never early
-or late.
+**The goo is the silhouette engine again, on `liquid-gooey`.** `web/src/presence/
+main.tsx` wraps the input row in `<Liquid blur={14} contrast={20} fill=…>` with
+the pill and the send as two `Liquid.Item`s; the filter's blur-and-contrast union
+draws the neck, and the real glass paints on top and is never filtered. The
+liquid's body colour is a lit glass tone (`rgba(168,176,198,0.72)`), so the bridge
+reads as the same material as the capsule it comes from.
 
-**One spring, two objects.** The spring (`k = 220`, `c = 20`, a ~7 % overshoot)
-lives in a ref across renders, so a re-render never restarts the pull. It drives
-the lobe's centre and the control's transform from the same value: the lobe is
-concentric with the control at rest, travels 58 px out of the pill, and the button
-carries no CSS transform or transition of its own. The pull settles in ~370 ms and
-the neck is on screen for ~200 ms of it, interrupting cleanly at any point
-including mid-pinch.
+**Two things the library required, both learned the hard way.** Its silhouette is
+measured from *layout*, not from transforms: a transform-driven travel leaves the
+union pinned where the element was, so the bodies never bridge. The send's travel
+is therefore a `margin-left` transition (`-62px → 0` over 340 ms, spring-ish
+bezier), and both items carry `observe`, which makes the liquid follow the
+rendered rect of items our own CSS moves.
 
-**The resting distance moved to 18 px.** The neck can only be seen in the gap
-between the pill and the lobe, so that gap is now the same 18 px the spring's
-resting target is derived from — otherwise the control had to drift back 6 px
-after the neck let go. `GooFilter`, the union markup and the `let-go` keyframes
-are gone; the field's lens is untouched.
+**The body softens while it splits.** `pr-morph-soften` blurs the input row to
+1.6 px at 38 % of a 400 ms ease-out and back to sharp, so the silhouette and the
+control smear together mid-morph exactly as the reference does; Reduce Motion
+turns both the travel and the soften off. The control waits inside the pill's
+right end at rest (one capsule, the send as its end) and the first keystroke buds
+it off; clearing the field draws it back in. The settled gap stays 18 px.
 
-**Honest limits.** The neck is dark glass against a near-black pill, so it reads
-mostly through its rim and crease rather than through its own light; at 44 px it
-is the last moment of the pull rather than a held state. Verified with frame-by-
-frame captures of the real page at ~50 fps in both directions (opening and
-clearing), the frozen geometry at seven spring values, and Reduce Motion (body
-removed, control placed, no travel). The click path stays construction-level: this
-machine cannot post clicks to the host.
+**Honest limits.** The soften is a CSS filter over the row for 400 ms, not a
+per-pixel displacement of the liquid, so at 6× it is softer than the reference's
+frame and not identical to it. Verified by frame captures at ~50 fps in both
+directions and by a red-filled union (which showed the silhouette tracking the
+control frame by frame). Clickability remains construction-level: this machine
+cannot post clicks to the host.

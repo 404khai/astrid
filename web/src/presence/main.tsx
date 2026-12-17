@@ -14,7 +14,6 @@ import { AstroNaut } from "./AstroNaut";
 import { listen, native, send, type Brief, type Incoming } from "./bridge";
 import { useLens } from "./glass";
 import { LensFilter, useLensShape } from "./LensLayer";
-import { SendBlob } from "./SendBlob";
 import "./presence.css";
 
 /** Runtime states → the AstroNaut's mood: Astrid's face *is* the agent state
@@ -425,7 +424,6 @@ function App() {
   // pill and the stack's width.
   const capsule = useRef<HTMLDivElement>(null);
   const zone = useRef<HTMLDivElement>(null);
-  const sendRef = useRef<HTMLButtonElement>(null);
   const textRef = useRef(text);
   textRef.current = text;
   // The panel is only as wide as the shut capsule. Opening the field grows the
@@ -688,22 +686,29 @@ function App() {
         // The pill and the send control, with the material between them: as soon
         // as there is something to send the control pulls out of the pill's glass
         // and settles beside it (Khai: "the control separates fluidly").
-        <div
-          className="pr-input-zone"
-          ref={zone}
-          data-typing={text.trim() ? "true" : undefined}
-          data-ready={ready ? "true" : undefined}
+        // The goo is the silhouette engine: the pill and the control share one
+        // liquid, so the moment the control leaves the pill's right end the two
+        // bridge through a fat, soft neck and then let go (Khai's clip). The
+        // real glass rides on top of it and is never filtered.
+        <Liquid
+          blur={18}
+          contrast={20}
+          fill="rgba(168, 176, 198, 0.72)"
+          className="pr-input-liquid"
         >
-          {/* One body of glass while the control detaches: the pill's right end,
-              a concave neck and a lobe of the pill's own height, drawn as one
-              path and run by a single spring (SendBlob). */}
-          <SendBlob zone={zone} pill={capsule} button={sendRef} ready={ready} />
           <div
-            className="pr-capsule pr-capsule-field"
-            ref={capsule}
-            data-lens={lensShape.settled ? "on" : "settling"}
-            data-glass-pane
+            className="pr-input-zone"
+            ref={zone}
+            data-typing={text.trim() ? "true" : undefined}
+            data-ready={ready ? "true" : undefined}
           >
+            <Liquid.Item transition="bouncy" observe morph={{ contentBlur: 8 }}>
+              <div
+                className="pr-capsule pr-capsule-field"
+                ref={capsule}
+                data-lens={lensShape.settled ? "on" : "settling"}
+                data-glass-pane
+              >
                 <span className="pr-glass-edge" aria-hidden="true" />
                 <span className="pr-glass-fringe" aria-hidden="true" />
                 <form
@@ -740,18 +745,23 @@ function App() {
                     </button>
                   )}
                 </form>
+              </div>
+            </Liquid.Item>
+            {/* It waits inside the pill's right end as part of the silhouette and
+                is pulled out by the liquid, never popped in beside it. */}
+            <Liquid.Item transition="bouncy" observe morph={{ contentBlur: 8 }}>
+              <button
+                type="button"
+                className="pr-send"
+                aria-label="Send"
+                onClick={() => submit()}
+                tabIndex={ready ? 0 : -1}
+              >
+                <HugeiconsIcon icon={ArrowUp02Icon} size={20} strokeWidth={2} />
+              </button>
+            </Liquid.Item>
           </div>
-          <button
-            type="button"
-            ref={sendRef}
-            className="pr-send"
-            aria-label="Send"
-            onClick={() => submit()}
-            tabIndex={ready ? 0 : -1}
-          >
-            <HugeiconsIcon icon={ArrowUp02Icon} size={20} strokeWidth={2} />
-          </button>
-        </div>
+        </Liquid>
       )}
       {substance && (
         <div className="pr-substance" data-glass-pane>
