@@ -13,7 +13,8 @@ import type { Mood } from "../studio/faces";
 import { AstroNaut } from "./AstroNaut";
 import { listen, native, send, type Brief, type Incoming } from "./bridge";
 import { useLens } from "./glass";
-import { GooFilter, LensFilter, useLensShape } from "./LensLayer";
+import { LensFilter, useLensShape } from "./LensLayer";
+import { SendBlob } from "./SendBlob";
 import "./presence.css";
 
 /** Runtime states → the AstroNaut's mood: Astrid's face *is* the agent state
@@ -424,6 +425,7 @@ function App() {
   // pill and the stack's width.
   const capsule = useRef<HTMLDivElement>(null);
   const zone = useRef<HTMLDivElement>(null);
+  const sendRef = useRef<HTMLButtonElement>(null);
   const textRef = useRef(text);
   textRef.current = text;
   // The panel is only as wide as the shut capsule. Opening the field grows the
@@ -660,7 +662,6 @@ function App() {
           <AstroNaut mood={mood} size={56} tracking={!open && !busy} />
         </button>
       </div>
-      <GooFilter />
       <LensFilter width={lensShape.width} height={lensShape.height} />
       {busy ? (
         <div className="pr-capsule pr-capsule-state" data-glass-pane>
@@ -684,25 +685,19 @@ function App() {
           </button>
         </div>
       ) : (
-        // One goo group holds the pill and the send control, so as soon as there
-        // is something to send the button detaches from the pill through the
-        // liquid and settles beside it (Khai: "the control separates fluidly").
+        // The pill and the send control, with the material between them: as soon
+        // as there is something to send the control pulls out of the pill's glass
+        // and settles beside it (Khai: "the control separates fluidly").
         <div
           className="pr-input-zone"
           ref={zone}
           data-typing={text.trim() ? "true" : undefined}
           data-ready={ready ? "true" : undefined}
         >
-          {/* One glass body while the control detaches: the pill, a neck that
-              stretches and pinches, and the button, fused by a high-contrast goo
-              so the silhouette stays continuous until it separates (Khai's WWDC
-              reference). The real pill and button paint their own light on top. */}
-          <span className="pr-union" aria-hidden="true">
-            <i className="pr-union-pill" />
-            <i className="pr-union-neck" />
-            <i className="pr-union-button" />
-          </span>
-          <span className="pr-neck-gleam" aria-hidden="true" />
+          {/* One body of glass while the control detaches: the pill's right end,
+              a concave neck and a lobe of the pill's own height, drawn as one
+              path and run by a single spring (SendBlob). */}
+          <SendBlob zone={zone} pill={capsule} button={sendRef} ready={ready} />
           <div
             className="pr-capsule pr-capsule-field"
             ref={capsule}
@@ -748,6 +743,7 @@ function App() {
           </div>
           <button
             type="button"
+            ref={sendRef}
             className={`pr-send${ready ? "" : " pr-send-hidden"}`}
             aria-label="Send"
             onClick={() => submit()}
