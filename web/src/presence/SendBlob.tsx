@@ -16,7 +16,7 @@ const HEIGHT = 52;
 const RADIUS = HEIGHT / 2;
 /** How far the lobe's centre is drawn inside its resting place at rest, in px:
  * deep enough that its glass sits under the pill's cap. */
-const PULL = 58;
+const PULL = 62;
 /** Waist thickness at its widest, as a fraction of the lobe's height: a short fat
  * neck, not a stem. */
 const WAIST = 0.85;
@@ -122,7 +122,9 @@ export function SendBlob({ zone, pill, button, ready }: Blob) {
       if (button.current) {
         const offset = cx - layoutC;
         button.current.style.transform = still ? "none" : `translateX(${offset.toFixed(2)}px)`;
-        button.current.style.opacity = v > 0.02 ? "1" : "0";
+        // The control is part of the capsule at rest: it waits inside the pill's
+        // right end and the first keystroke pulls it out. Nothing pops in.
+        button.current.style.opacity = "1";
       }
       // Merged inside the pill, or a settled separate capsule: no body to draw.
       host.style.opacity = still || v < 0.02 || pinch >= 1 ? "0" : "1";
@@ -156,13 +158,13 @@ export function SendBlob({ zone, pill, button, ready }: Blob) {
         <radialGradient id="pr-blob-fill" ref={lobeFill} gradientUnits="userSpaceOnUse" cx="0" cy="0" r={RADIUS}>
           <stop offset="0" stopColor="#4a5cf8" />
           <stop offset="0.82" stopColor="#4656f4" />
-          <stop offset="0.9" stopColor="#8d97b4" />
-          <stop offset="1" stopColor="#2b3140" />
+          <stop offset="0.9" stopColor="#98a3bb" />
+          <stop offset="1" stopColor="#aab4c8" />
         </radialGradient>
         <linearGradient id="pr-blob-rim" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="rgba(255,255,255,0.44)" />
-          <stop offset="0.5" stopColor="rgba(255,255,255,0.05)" />
-          <stop offset="1" stopColor="rgba(255,255,255,0.16)" />
+          <stop offset="0" stopColor="rgba(255,255,255,0.62)" />
+          <stop offset="0.5" stopColor="rgba(255,255,255,0.2)" />
+          <stop offset="1" stopColor="rgba(255,255,255,0.4)" />
         </linearGradient>
         <linearGradient id="pr-blob-rim-fade" ref={rimFade} gradientUnits="userSpaceOnUse" x1="0" x2="1" y1="0" y2="0">
           <stop offset="0" stopColor="#000" />
@@ -177,7 +179,7 @@ export function SendBlob({ zone, pill, button, ready }: Blob) {
         </radialGradient>
       </defs>
       <g ref={axis}>
-        <path ref={body} fill="url(#pr-blob-fill)" />
+        <path ref={body} fill="url(#pr-blob-fill)" opacity="0.78" mask="url(#pr-blob-rim-mask)" />
         <path
           ref={rim}
           fill="none"
@@ -185,8 +187,8 @@ export function SendBlob({ zone, pill, button, ready }: Blob) {
           strokeWidth="1"
           mask="url(#pr-blob-rim-mask)"
         />
-        <circle ref={glintTop} r={5} fill="url(#pr-blob-glint)" opacity="0.32" />
-        <circle ref={glintBottom} r={5} fill="url(#pr-blob-glint)" opacity="0.32" />
+        <circle ref={glintTop} r={6} fill="url(#pr-blob-glint)" opacity="0.45" />
+        <circle ref={glintBottom} r={6} fill="url(#pr-blob-glint)" opacity="0.45" />
       </g>
     </svg>
   );

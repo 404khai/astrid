@@ -744,7 +744,7 @@ function App() {
           <button
             type="button"
             ref={sendRef}
-            className={`pr-send${ready ? "" : " pr-send-hidden"}`}
+            className="pr-send"
             aria-label="Send"
             onClick={() => submit()}
             tabIndex={ready ? 0 : -1}
