@@ -142,6 +142,12 @@ hoverable parts, `edit`-only follow-ups, `step` walkthroughs, `explode`/`shell` 
 play/pause/tempo, and PNG/SVG export saved by the desktop app. Branch `feat/weaver-interactions` stacked on
 `feat/live-canvas` (#62). No video export or canvas placement on screen yet. PR, no merge.
 
+**Antigravity ACP backend 2026-12-24.** Maintainer: "Go with Option A — `agy acp` (terms-compliant subscription route)".
+[ADR 0043](docs/adr/0043-antigravity-acp-backend.md): `src/agy_acp.rs` + `astrid agy {status,models,run}` driving
+unmodified `agy acp --stdio` (JSON-RPC 2.0). `agy` owns its loop and Google account auth; Astrid gates
+`session/request_permission` (single-use `allow_once` only, never `allow_always`). Branch `feat/antigravity-acp` from
+main `9aa8d4f3`. Mock-validated; live `agy models` IDs and live run pending outside the sandbox. PR, no merge.
+
 # Visual upload/response deadline amendment — 2026-10-23
 
 Maintainer instructed “Switch back to the branch for this session. I accept option 1”.
