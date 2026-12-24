@@ -342,7 +342,213 @@ fn memory_command(command: MemoryCommand) -> Result<(), Box<dyn std::error::Erro
 }
 
 #[derive(Subcommand)]
+enum AgyCommand {
+    /// Check whether agy is installed and signed in (reads no credentials).
+    Status,
+    /// List models offered by your signed-in agy account.
+    Models,
+    /// Run one task through unmodified `agy acp` (ADR 0043).
+    Run {
+        task: String,
+        /// Optional model id from `astrid agy models` (omit to use agy's default).
+        #[arg(long)]
+        model: Option<String>,
+        /// Workspace directory for the ACP session (defaults to current directory).
+        #[arg(long)]
+        folder: Option<std::path::PathBuf>,
+        #[arg(long, value_enum, default_value = "auto")]
+        mode: PermissionMode,
+        #[arg(long, value_enum)]
+        read_policy: Option<PermissionAction>,
+        #[arg(long, value_enum)]
+        write_policy: Option<PermissionAction>,
+        #[arg(long, value_enum)]
+        shell_policy: Option<PermissionAction>,
+        /// Run agy acp with --sandbox terminal restrictions enabled.
+        #[arg(long)]
+        sandbox: bool,
+        /// Pass --disable-telemetry to agy acp.
+        #[arg(long)]
+        disable_telemetry: bool,
+        /// Include default agy customizations (omitted by default).
+        #[arg(long)]
+        include_default_customizations: bool,
+    },
+}
+
+struct AgyTerminalApprovals;
+#[async_trait]
+impl PermissionHandler for AgyTerminalApprovals {
+    async fn decide(&mut self, request: &PermissionRequest) -> io::Result<bool> {
+        let detail = serde_json::from_str::<serde_json::Value>(&request.command).ok();
+        let title = detail
+            .as_ref()
+            .and_then(|v| v["title"].as_str())
+            .unwrap_or("agy action");
+        let kind = detail
+            .as_ref()
+            .and_then(|v| v["kind"].as_str())
+            .unwrap_or("other");
+        {
+            let mut stderr = io::stderr().lock();
+            writeln!(
+                stderr,
+                "\nagy asks permission [{kind}]: {}\nAllow once? [y/N] ",
+                printable(title)
+            )?;
+            stderr.flush()?;
+        }
+        terminal_answer().await
+    }
+}
+
+struct AgyConsoleSink {
+    wrote_text: bool,
+    at_line_start: bool,
+}
+#[async_trait]
+impl astrid::agy_acp::AcpSink for AgyConsoleSink {
+    async fn event(&mut self, event: astrid::agy_acp::AcpEvent) -> io::Result<()> {
+        use astrid::agy_acp::AcpEvent;
+        match event {
+            AcpEvent::TextDelta(chunk) => {
+                let safe = printable(&chunk);
+                let mut out = io::stdout().lock();
+                write!(out, "{safe}")?;
+                out.flush()?;
+                self.wrote_text = true;
+                self.at_line_start = chunk.ends_with('\n');
+            }
+            AcpEvent::ThoughtDelta(_) => {}
+            AcpEvent::ToolCall {
+                title,
+                kind,
+                status,
+                ..
+            } => {
+                if !title.is_empty() {
+                    let mut err = io::stderr().lock();
+                    writeln!(err, "[agy {kind}] {} ({status})", printable(&title))?;
+                    err.flush()?;
+                }
+            }
+            AcpEvent::Plan(entries) => {
+                if !entries.is_empty() {
+                    let mut err = io::stderr().lock();
+                    for entry in entries {
+                        writeln!(err, "[agy plan] {}", printable(&entry))?;
+                    }
+                    err.flush()?;
+                }
+            }
+            AcpEvent::PermissionDecision {
+                title,
+                kind,
+                allowed,
+            } => {
+                let mut err = io::stderr().lock();
+                writeln!(
+                    err,
+                    "[agy permission] {} [{kind}]: {}",
+                    if allowed { "allowed once" } else { "denied" },
+                    printable(&title)
+                )?;
+                err.flush()?;
+            }
+        }
+        Ok(())
+    }
+}
+
+async fn agy_command(command: AgyCommand) -> Result<(), Box<dyn std::error::Error>> {
+    use astrid::agy_acp::{AgyAcpSession, AgyLaunch, AgyStatus, LaunchOptions};
+    let binary = std::env::var("ASTRID_AGY").unwrap_or_else(|_| "agy".into());
+    match command {
+        AgyCommand::Status => match astrid::agy_acp::check_status(&binary).await? {
+            AgyStatus::SignedIn => println!("agy\tsigned in (uses agy acp; ADR 0043)"),
+            AgyStatus::SignedOut => println!("agy\tinstalled, signed out; run `agy login`"),
+            AgyStatus::NotInstalled => {
+                println!("agy\tnot found; install agy or set ASTRID_AGY")
+            }
+        },
+        AgyCommand::Models => {
+            astrid::agy_acp::print_models(&binary).await?;
+        }
+        AgyCommand::Run {
+            task,
+            model,
+            folder,
+            mode,
+            read_policy,
+            write_policy,
+            shell_policy,
+            sandbox,
+            disable_telemetry,
+            include_default_customizations,
+        } => {
+            let requested_model = model
+                .as_deref()
+                .map(|m| m.strip_prefix(astrid::agy_acp::PREFIX).unwrap_or(m));
+            let workspace = Workspace::new(folder.unwrap_or(std::env::current_dir()?))?;
+            let directory = auth::default_directory()?;
+            if directory.starts_with(workspace.root()) {
+                return Err(
+                    "choose a workspace outside Astrid's credential directory ancestors".into(),
+                );
+            }
+            let policy = run_policy(false, mode, read_policy, write_policy, shell_policy);
+            let launch = AgyLaunch::locate(&LaunchOptions {
+                sandbox,
+                disable_telemetry,
+                include_default_customizations,
+            });
+            let mut session =
+                AgyAcpSession::start(&launch, workspace.root(), &[], requested_model).await?;
+            let active = session.info().active_model.as_deref().unwrap_or("default");
+            eprintln!(
+                "Antigravity ACP session {} (model: {}; agy owns the turn loop, Astrid gates permissions).",
+                printable(&session.info().session_id),
+                printable(active),
+            );
+            let cancel = Cancellation::default();
+            let cancel_signal = cancel.clone();
+            let signal_task = tokio::spawn(async move {
+                if tokio::signal::ctrl_c().await.is_ok() {
+                    cancel_signal.cancel();
+                }
+            });
+            let mut approver = AgyTerminalApprovals;
+            let mut sink = AgyConsoleSink {
+                wrote_text: false,
+                at_line_start: true,
+            };
+            let result = session
+                .prompt(&task, policy, &mut approver, &cancel, &mut sink)
+                .await;
+            signal_task.abort();
+            if sink.wrote_text && !sink.at_line_start {
+                println!();
+            }
+            session.shutdown().await;
+            let turn = result?;
+            eprintln!(
+                "Done ({}; {} tool call(s), {} denied permission(s)).",
+                printable(&turn.stop_reason),
+                turn.tool_calls,
+                turn.denied_permissions
+            );
+        }
+    }
+    Ok(())
+}
+
+#[derive(Subcommand)]
 enum Commands {
+    /// Antigravity ACP agent backend via unmodified `agy acp` (ADR 0043).
+    Agy {
+        #[command(subcommand)]
+        command: AgyCommand,
+    },
     /// OpenCode Go key and models for opencode/* models (ADR 0031).
     Opencode {
         #[command(subcommand)]
@@ -1148,6 +1354,7 @@ async fn execute(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
             println!("{result}");
             return Ok(());
         }
+        Some(Commands::Agy { command }) => return agy_command(command).await,
         Some(Commands::Claude { command }) => return claude_command(command),
         Some(Commands::Opencode { command }) => return opencode_command(command).await,
         Some(command) => command,
@@ -1160,6 +1367,7 @@ async fn execute(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
         Commands::PresenceAsk { .. } | Commands::NudgeMail { .. } => {
             unreachable!("handled before provider setup")
         }
+        Commands::Agy { command } => return agy_command(command).await,
         Commands::Claude { command } => return claude_command(command),
         Commands::Memory { command } => return memory_command(command),
         Commands::Opencode { command } => return opencode_command(command).await,
@@ -1443,9 +1651,14 @@ async fn provider_for(
     workspace: &std::path::Path,
 ) -> Result<Box<dyn astrid::model::ModelProvider>, Box<dyn std::error::Error>> {
     // ADR 0030: exact claude-* model IDs use the Anthropic adapter.
-    let provider: Box<dyn astrid::model::ModelProvider> = if let Some(inner) =
-        model.strip_prefix(astrid::claude_code::PREFIX)
+    let provider: Box<dyn astrid::model::ModelProvider> = if model == "agy"
+        || model.starts_with(astrid::agy_acp::PREFIX)
     {
+        return Err(
+            "agy acp runs its own agent loop rather than Astrid's ModelProvider (ADR 0043); use `astrid agy run` instead"
+                .into(),
+        );
+    } else if let Some(inner) = model.strip_prefix(astrid::claude_code::PREFIX) {
         // ADR 0032: Claude Agent SDK on whatever account Claude Code is logged into.
         if !astrid::claude_code::valid_model(inner) {
             return Err(format!("unsupported Claude Code model {inner:?}; use opus, sonnet, haiku, fable or a claude-* id").into());
@@ -1737,6 +1950,35 @@ mod tests {
         io::Write,
         os::{fd::OwnedFd, unix::net::UnixStream},
     };
+    #[test]
+    fn agy_subcommands_parse_and_provider_for_rejects_agy_prefix() {
+        assert!(Cli::try_parse_from(["astrid", "agy", "status"]).is_ok());
+        assert!(Cli::try_parse_from(["astrid", "agy", "models"]).is_ok());
+        assert!(
+            Cli::try_parse_from([
+                "astrid",
+                "agy",
+                "run",
+                "--model",
+                "gemini-helium",
+                "--mode",
+                "ask",
+                "--sandbox",
+                "summarize this repo"
+            ])
+            .is_ok()
+        );
+        let rt = tokio::runtime::Runtime::new().unwrap();
+        let err = rt
+            .block_on(provider_for(
+                "agy/gemini-helium",
+                std::path::PathBuf::from("/tmp"),
+                std::path::Path::new("/tmp"),
+            ))
+            .err()
+            .expect("agy prefix must not use ModelProvider");
+        assert!(err.to_string().contains("astrid agy run"), "{err}");
+    }
     #[test]
     fn routing_flags_and_configuration_errors_are_explicit() {
         assert!(
