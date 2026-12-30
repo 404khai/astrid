@@ -1,0 +1,100 @@
+/* AstroNaut illustrations gallery: the astronauts only, on a soft neutral studio backdrop.
+   No nav, no copy, no chrome — the figures are the whole page. */
+:root { color-scheme: light; }
+
+* { box-sizing: border-box; }
+
+html, body { margin: 0; min-height: 100%; }
+
+body {
+  background: #e9eaee;
+  background-image: radial-gradient(120% 90% at 42% 30%, #f7f7f9 0%, #ededf0 50%, #e0e1e7 100%);
+  background-attachment: fixed;
+  color: #7c7f8c;
+  font-family: "Space Grotesk", ui-sans-serif, system-ui, -apple-system, "SF Pro Text", sans-serif;
+  font-weight: 500;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+#root { min-height: 100vh; }
+
+.gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(228px, 1fr));
+  gap: clamp(4px, 1.2vw, 14px) clamp(6px, 1.8vw, 22px);
+  max-width: 1260px;
+  margin: 0 auto;
+  padding: clamp(14px, 3.2vw, 44px) clamp(12px, 2.6vw, 36px) clamp(36px, 5vw, 72px);
+}
+
+.card {
+  margin: 0;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+}
+
+.plate {
+  position: relative;
+  width: 100%;
+  max-width: 312px;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.plate svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.plate:hover svg,
+.plate:focus-visible svg { transform: translateY(-3px) scale(1.015); }
+
+.plate:focus-visible { outline: 2px solid #8d92a8; outline-offset: 4px; border-radius: 28px; }
+
+.save {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.72);
+  box-shadow: 0 1px 2px rgba(20, 24, 40, 0.08);
+  backdrop-filter: blur(8px);
+  color: #6b6f80;
+  font-size: 10.5px;
+  letter-spacing: 0.09em;
+  opacity: 0;
+  transform: translateY(-2px);
+  transition: opacity 0.2s ease, transform 0.2s ease;
+  pointer-events: none;
+}
+
+.plate:hover .save,
+.plate:focus-visible .save { opacity: 1; transform: none; }
+
+figcaption {
+  font-size: 12.5px;
+  letter-spacing: 0.012em;
+  color: #80838f;
+  user-select: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .plate svg, .save { transition: none; }
+  .plate:hover svg, .plate:focus-visible svg { transform: none; }
+}
+
+/* ?single=<id>: one illustration, full-bleed, for exports and close inspection. */
+html.single, html.single body, html.single #root { width: 100%; height: 100%; overflow: hidden; }
+html.single body { background: #ededf0; }
+html.single .astro-illustration { display: block; width: 100vw; height: 100vh; }
